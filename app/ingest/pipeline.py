@@ -20,11 +20,22 @@ class PageText:
 
 
 @dataclass(frozen=True)
+class Paragraph:
+    text: str
+    page_start: int
+    page_end: int
+    section_path: str
+    is_heading: bool = False
+    is_reference: bool = False
+
+
+@dataclass(frozen=True)
 class ParseResult:
     pages: list[PageText]
     title: str | None = None
     parse_report: dict = field(default_factory=dict)
     page_count: int = 0
+    paragraphs: list[Paragraph] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -33,19 +44,25 @@ class ChunkConfig:
     tokenizer: str
     max_tokens: int
     overlap_tokens: int = 0
+    min_section_tokens: int = 50
+    embed_with_heading: bool = True
 
     @classmethod
     def from_dict(cls, value: dict) -> ChunkConfig:
         try:
             result = cls(**{key: value[key] for key in (
-                "strategy", "tokenizer", "max_tokens", "overlap_tokens"
-            )})
+                "strategy", "tokenizer", "max_tokens", "overlap_tokens",
+                "min_section_tokens", "embed_with_heading"
+            ) if key in value})
         except (KeyError, TypeError):
             raise PipelineError("invalid_chunk_config") from None
-        if (result.strategy != "fixed-v0" or result.tokenizer != "cl100k" "_base"
+        tokenizers = {"fixed-v0": "cl100k" "_base", "struct-v1": "estimate-v1"}
+        if (result.strategy not in tokenizers or result.tokenizer != tokenizers[result.strategy]
                 or type(result.max_tokens) is not int or result.max_tokens < 1
                 or type(result.overlap_tokens) is not int
-                or not 0 <= result.overlap_tokens < result.max_tokens):
+                or not 0 <= result.overlap_tokens < result.max_tokens
+                or type(result.min_section_tokens) is not int or result.min_section_tokens < 0
+                or type(result.embed_with_heading) is not bool):
             raise PipelineError("invalid_chunk_config")
         return result
 
@@ -129,12 +146,18 @@ class FixedTokenChunker:
 
 
 def parser_for(config: dict) -> Parser:
+    if config.get("strategy") == "pymupdf-2col-v1":
+        from app.ingest.structured import TwoColumnPDFParser
+        return TwoColumnPDFParser(config)
     if config.get("strategy") != "pymupdf-plain-v0":
         raise PipelineError("unsupported_parse_strategy")
     return PlainPDFParser()
 
 
 def chunker_for(config: dict) -> Chunker:
+    if config.get("strategy") == "struct-v1":
+        from app.ingest.structured import StructuredChunker
+        return StructuredChunker()
     if config.get("strategy") != "fixed-v0":
         raise PipelineError("unsupported_chunk_strategy")
     return FixedTokenChunker()

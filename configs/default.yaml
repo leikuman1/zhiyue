@@ -1,14 +1,14 @@
-name: baseline-ingest-v0
+name: structured-ingest-v1
 parse:
-  strategy: pymupdf-plain-v0
+  strategy: pymupdf-2col-v1
   include_references: false
   quality:
     max_empty_page_ratio: 0.2
     max_garbled_ratio: 0.05
     min_total_chars: 2000
 chunk:
-  strategy: fixed-v0
-  tokenizer: "cl100k_base"
+  strategy: struct-v1
+  tokenizer: estimate-v1
   max_tokens: 512
   overlap_tokens: 64
   min_section_tokens: 50

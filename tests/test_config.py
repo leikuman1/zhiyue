@@ -49,6 +49,25 @@ def test_default_snapshot_archive(db):
         db.execute("DELETE FROM config")
 
 
+@pytest.mark.parametrize("section,key,value", [
+    ("parse", "strategy", "pymupdf-plain-v0"),
+    ("parse", "include_references", True),
+    ("parse", "quality", {"max_empty_page_ratio": .1, "max_garbled_ratio": .05, "min_total_chars": 2000}),
+    ("parse", "quality", {"max_empty_page_ratio": .2, "max_garbled_ratio": .01, "min_total_chars": 2000}),
+    ("parse", "quality", {"max_empty_page_ratio": .2, "max_garbled_ratio": .05, "min_total_chars": 3000}),
+    ("chunk", "strategy", "fixed-v0"), ("chunk", "tokenizer", "other-v1"),
+    ("chunk", "max_tokens", 256), ("chunk", "overlap_tokens", 32),
+    ("chunk", "min_section_tokens", 25), ("chunk", "embed_with_heading", False),
+])
+def test_m2_result_parameters_change_config_id(tmp_path, section, key, value):
+    settings = Settings.from_env()
+    first = load_config(ROOT / "configs/default.yaml", settings=settings)
+    first.content[section][key] = value
+    path = tmp_path / "changed.yaml"
+    path.write_text(yaml.safe_dump(first.content), encoding="utf-8")
+    assert load_config(path, settings=settings).id != first.id
+
+
 def test_dimension_and_prompt_path_rejected(tmp_path):
     settings = Settings.from_env()
     path = tmp_path / "test.yaml"

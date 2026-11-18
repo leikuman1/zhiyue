@@ -15,6 +15,7 @@ import pymupdf
 from app.core.config import ConfigSnapshot, load_config
 from app.core.ids import new_id
 from app.core.settings import ROOT, Settings
+from app.ingest.pipeline import ChunkConfig, PipelineError, chunker_for, parser_for
 
 
 class IngestError(Exception):
@@ -100,17 +101,13 @@ def config_named(name: str | None, settings: Settings) -> ConfigSnapshot:
     try:
         snapshot = load_config(path, settings=settings)
         content = snapshot.content
-        if content["parse"]["strategy"] != "pymupdf-plain-v0" or content["chunk"]["strategy"] != "fixed-v0":
-            raise ValueError("Unsupported M1 strategy")
-        chunk = content["chunk"]
-        if chunk.get("tokenizer") != "cl100k" "_base":
-            raise ValueError("Unsupported tokenizer")
-        if not 0 <= chunk["overlap_tokens"] < chunk["max_tokens"]:
-            raise ValueError("Invalid chunk size")
+        parser_for(content["parse"])
+        chunker_for(content["chunk"])
+        ChunkConfig.from_dict(content["chunk"])
         if content["embedding"]["provider"] != "openai-compatible":
             raise ValueError("Unsupported embedding provider")
         return snapshot
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, PipelineError):
         raise IngestError("invalid_config") from None
 
 
@@ -136,7 +133,7 @@ def document_row(conn, document_id, *, active=True):
     return row
 
 
-def enqueue(conn, kb_id, digest, path, pages, snapshot, document_id=None):
+def enqueue(conn, kb_id, digest, path, pages, snapshot, document_id=None, title=None):
     """调用方持有 KB 锁，确保并发重复请求得到相同三元 ID。"""
     existing = conn.execute("""SELECT v.id AS version_id,v.document_id,v.status,t.id AS task_id
         FROM document_version v JOIN task t ON t.target_id=v.id
@@ -149,7 +146,9 @@ def enqueue(conn, kb_id, digest, path, pages, snapshot, document_id=None):
     snapshot.save(conn)
     if document_id is None:
         document_id = new_id()
-        conn.execute("INSERT INTO document(id,kb_id) VALUES (%s,%s)", (document_id, kb_id))
+        title = title.strip() if title else None
+        conn.execute("INSERT INTO document(id,kb_id,title,title_source) VALUES (%s,%s,%s,%s)",
+                     (document_id, kb_id, title or None, "manual" if title else None))
     version_id, task_id = new_id(), new_id()
     conn.execute("""INSERT INTO document_version(id,document_id,kb_id,file_path,file_hash,page_count,config_id)
         VALUES (%s,%s,%s,%s,%s,%s,%s)""", (version_id, document_id, kb_id, str(path), digest, pages, snapshot.id))
@@ -158,7 +157,7 @@ def enqueue(conn, kb_id, digest, path, pages, snapshot, document_id=None):
 
 
 def upload_document(conn, kb_id, source: BinaryIO, snapshot: ConfigSnapshot, store: LocalFileStore,
-                    limits: UploadLimits, document_id=None):
+                    limits: UploadLimits, document_id=None, title=None):
     # Existence precedes file validation, including for requests with a document ID.
     if not conn.execute("SELECT 1 FROM knowledge_base WHERE id=%s", (kb_id,)).fetchone():
         raise IngestError("kb_not_found", 404)
@@ -173,7 +172,7 @@ def upload_document(conn, kb_id, source: BinaryIO, snapshot: ConfigSnapshot, sto
             check_model(conn, kb_id, snapshot.content["embedding"]["model"])
             # Only validated files are installed. DB failure leaves a collectible hash file.
             path = store.install(temporary, digest)
-            return enqueue(conn, kb_id, digest, path, pages, snapshot, document_id)
+            return enqueue(conn, kb_id, digest, path, pages, snapshot, document_id, title)
     finally:
         temporary.unlink(missing_ok=True)
 
