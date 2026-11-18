@@ -1,0 +1,3 @@
+检查对比矩阵每个论文与维度是否已有证据。仅输出 JSON，列出 covered 和 missing 单元格，不推测缺失事实。
+问题：{question}
+矩阵及证据：{matrix}

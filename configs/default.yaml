@@ -1,0 +1,56 @@
+name: struct-chunk-rerank-v1
+parse:
+  strategy: pymupdf-2col-v1
+  include_references: false
+  quality:
+    max_empty_page_ratio: 0.2
+    max_garbled_ratio: 0.05
+    min_total_chars: 2000
+chunk:
+  strategy: struct-v1
+  max_tokens: 512
+  overlap_tokens: 64
+  min_section_tokens: 50
+  embed_with_heading: true
+embedding:
+  provider: openai-compatible
+  model: ${EMBEDDING_MODEL}
+  dim: ${EMBEDDING_DIM}
+retrieval:
+  top_n: 30
+  rerank:
+    enabled: true
+    provider: rerank-compatible
+    model: ${RERANK_MODEL}
+    top_k: 6
+  context_token_budget: 3000
+generation:
+  provider: openai-compatible
+  model: ${LLM_MODEL}
+  temperature: 0.2
+  max_output_tokens: 1024
+rewrite:
+  provider: openai-compatible
+  model: ${LLM_MODEL}
+  temperature: 0
+  max_output_tokens: 200
+sufficiency:
+  provider: openai-compatible
+  model: ${LLM_MODEL}
+  temperature: 0
+history:
+  max_turns: 4
+  token_budget: 1000
+refusal:
+  rerank_score_threshold: null  # M5/M7 校准前不设置业务阈值
+  llm_sufficiency_check: true
+agent:
+  enabled: true
+  max_rounds: 2
+  max_tool_calls: 12
+prompts:
+  answer: answer-v1
+  rewrite: rewrite-v1
+  sufficiency: sufficiency-v1
+  plan: plan-v1
+  coverage: coverage-v1
