@@ -62,6 +62,8 @@ def create_app():
         return JSONResponse({"error": {"code": exc.code, "message": message}}, status_code=exc.status)
 
     app.include_router(router)
+    from app.api.qa import router as qa_router
+    app.include_router(qa_router)
 
     @app.get("/healthz")
     def healthz():

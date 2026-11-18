@@ -21,4 +21,7 @@
 - M2 扫描件不做 OCR，存为 low_quality；已有当前版本保持可用，手填标题不覆盖。
 - 无引用文件：`uv run python -m app.ingest.cleanup` 只列出；停止 API/Worker 后加 `--delete` 清理。
 - 软删除保留已引用文件与片段；物理清理策略留至 M7 前确定，批量上传在 M7 后补充。
+- M3 最小问答界面：`/qa`；问答接口支持 JSON / SSE，`final` 替换已流出的全文以修正引用。
+- M3 验收：`uv run pytest tests/test_m3_acceptance.py -q`；10 篇 / 20 问为合成回归，真实论文人工质量验收待补。
+- M3 默认纯向量 30 / Rerank 6 / 上下文 3000，语言跟随提问；仅片段预览，不实现 M4～M7。
 - 提交信息用中文；不将本地原始文件、模型输入或密钥写入日志。

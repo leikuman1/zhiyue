@@ -1,0 +1,271 @@
+"""M3 单轮问答：仅依赖 provider 接口，事件在持久化完成后结束。"""
+from contextlib import closing, contextmanager
+from difflib import SequenceMatcher
+import json
+import logging
+import math
+import re
+from time import perf_counter
+
+from psycopg.types.json import Jsonb
+
+from app.core.errors import ModelError, ModelUnavailable
+from app.core.ids import new_id
+from app.ingest.service import IngestError
+from app.ingest.structured import estimate_tokens
+
+logger = logging.getLogger("zhiyue.qa")
+
+
+def validate_scope(conn, kb_id, scope):
+    ids = scope.get("document_ids", [])
+    if ids:
+        rows = conn.execute("SELECT id FROM document WHERE kb_id=%s AND status='active' AND id=ANY(%s::uuid[])",
+                            (kb_id, ids)).fetchall()
+        if len(rows) != len(set(map(str, ids))):
+            raise IngestError("invalid_scope", 400)
+    return {"document_ids": list(dict.fromkeys(map(str, ids)))}
+
+
+def validate_config(conn, kb_id, snapshot):
+    c = snapshot.content
+    try:
+        retrieval = c["retrieval"]
+        for value in (retrieval["top_n"], retrieval["rerank"]["top_k"], retrieval["context_token_budget"]):
+            if type(value) is not int or value < 1:
+                raise ValueError()
+        for key, default in (("exact_scan_max_chunks", 5000), ("ef_search_multiplier", 4)):
+            value = retrieval.get(key, default)
+            if type(value) is not int or value < (4 if key == "ef_search_multiplier" else 0):
+                raise ValueError()
+        ratio = retrieval.get("dedup_overlap_ratio", 0.5)
+        if isinstance(ratio, bool) or not isinstance(ratio, (int, float)) or not 0 <= ratio <= 1:
+            raise ValueError()
+        if retrieval.get("context_count_strategy", "cjk1-other-quarter-v1") != "cjk1-other-quarter-v1":
+            raise ValueError()
+        if c["embedding"]["provider"] != "openai-compatible" or c["generation"]["provider"] != "openai-compatible":
+            raise ValueError()
+        if retrieval["rerank"]["provider"] != "rerank-compatible":
+            raise ValueError()
+        if not snapshot.prompts["answer"].strip():
+            raise ValueError()
+        if max(40, retrieval["top_n"] * retrieval.get("ef_search_multiplier", 4)) > 1000:
+            raise ValueError()
+    except (KeyError, TypeError, ValueError):
+        raise IngestError("invalid_qa_config") from None
+    if conn.execute("""SELECT 1 FROM document d JOIN chunk c ON c.version_id=d.current_version_id
+        WHERE d.kb_id=%s AND d.status='active' AND c.embedding_model<>%s LIMIT 1""",
+                    (kb_id, c["embedding"]["model"])).fetchone():
+        raise IngestError("embedding_model_mismatch", 409)
+
+
+def retrieve(conn, kb_id, scope, vector, top_n, model, *, exact_scan_max_chunks=5000, ef_search_multiplier=4):
+    if not vector or not all(math.isfinite(x) for x in vector) or not any(vector):
+        raise ModelUnavailable("Invalid query embedding")
+    encoded = json.dumps(vector)
+    where = "c.kb_id=%s AND d.status='active' AND c.version_id=d.current_version_id"
+    params = [kb_id]
+    if scope["document_ids"]:
+        where += " AND c.document_id=ANY(%s::uuid[])"
+        params.append(scope["document_ids"])
+    with conn.transaction():
+        count = conn.execute(f"SELECT count(*) AS n FROM chunk c JOIN document d ON d.id=c.document_id WHERE {where}", params).fetchone()["n"]
+        # 小范围使用精确扫描；局部设置随事务结束恢复。
+        if count <= exact_scan_max_chunks:
+            conn.execute("SET LOCAL enable_indexscan=off")
+            conn.execute("SET LOCAL enable_bitmapscan=off")
+        else:
+            conn.execute("SELECT set_config('hnsw.ef_search',%s,true)", (str(max(40, ef_search_multiplier * top_n)),))
+        # HNSW requires the distance operator alone in the inner ORDER BY.
+        # Exact scans break all ties by ID; ANN candidates are sorted afterwards.
+        tie_order = ",c.id" if count <= exact_scan_max_chunks else ""
+        rows = conn.execute(f"""WITH nearest AS MATERIALIZED (
+            SELECT c.*,d.title AS document_title,1-(c.embedding <=> %s::vector) AS score
+            FROM chunk c JOIN document d ON d.id=c.document_id WHERE {where}
+            ORDER BY c.embedding <=> %s::vector{tie_order} LIMIT %s)
+            SELECT * FROM nearest ORDER BY score DESC,id""", [encoded, *params, encoded, top_n]).fetchall()
+    if any(row["embedding_model"] != model for row in rows):
+        raise ModelUnavailable("Embedding model mismatch")
+    return rows
+
+
+def deduplicate(rows, overlap_ratio=0.5):
+    kept = []
+    for row in rows:
+        duplicate = False
+        for other in kept:
+            if row["document_id"] == other["document_id"] and abs(row["seq"] - other["seq"]) == 1:
+                left, right = row["text"], other["text"]
+                overlap = SequenceMatcher(None, left, right, autojunk=False).find_longest_match().size
+                if overlap > min(len(left), len(right)) * overlap_ratio:
+                    duplicate = True
+                    break
+        if not duplicate:
+            kept.append(row)
+    return kept
+
+
+def build_context(rows, budget):
+    blocks, selected, used = [], [], 0
+    for row in rows:
+        n = len(selected) + 1
+        block = (f"[{n}] 论文：{row['document_title'] or ''}\n章节：{row['section_path']}　"
+                 f"页码：{row['page_start']}-{row['page_end']}\n{row['text']}")
+        tokens = estimate_tokens(block)
+        if selected and used + tokens > budget:
+            break
+        blocks.append(block)
+        selected.append(row)
+        used += tokens
+    return "\n\n".join(blocks), selected
+
+
+def check_citations(answer, rows, degraded):
+    citations, seen = [], set()
+
+    def replace(match):
+        # Avoid Python's integer-string limit on a malformed model response.
+        digits = match[1].lstrip("0") or "0"
+        n = int(digits) if len(digits) <= len(str(len(rows))) else 0
+        if not 1 <= n <= len(rows):
+            if "invalid_citation_removed" not in degraded:
+                degraded.append("invalid_citation_removed")
+            return ""
+        if n not in seen:
+            row = rows[n - 1]
+            citations.append({"cite_id": n, **{k: str(row[k]) for k in ("chunk_id", "version_id")},
+                              "page_start": row["page_start"], "page_end": row["page_end"]})
+            seen.add(n)
+        return match[0]
+
+    answer = re.sub(r"\[([0-9]+)\]", replace, answer)
+    if not citations:
+        degraded.append("no_citation")
+    return answer, citations
+
+
+class Question:
+    def __init__(self, conn, session, question, scope, snapshot, request_id, providers):
+        self.conn, self.session, self.question, self.scope = conn, session, question, scope
+        self.snapshot, self.request_id, self.providers = snapshot, request_id, providers
+        self.id, self.user_id, self.assistant_id = new_id(), new_id(), new_id()
+        self.timings, self.usage, self.degraded = {}, {}, []
+        self.retrieved, self.reranked, self.selected = [], [], []
+        self.answer, self.citations, self.error = "", [], None
+        with conn.transaction():
+            snapshot.save(conn)
+            conn.execute("INSERT INTO message(id,session_id,role,content) VALUES (%s,%s,'user',%s)",
+                         (self.user_id, session["id"], question))
+            conn.execute("INSERT INTO message(id,session_id,role,content) VALUES (%s,%s,'assistant','')",
+                         (self.assistant_id, session["id"]))
+            conn.execute("""INSERT INTO qa_record(id,request_id,session_id,message_id,config_id,scope,question_raw,question_rewritten)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""", (self.id, request_id, session["id"], self.assistant_id,
+                snapshot.id, Jsonb(scope), question, question))
+            conn.execute("UPDATE message SET qa_record_id=%s WHERE id=%s", (self.id, self.assistant_id))
+
+    @contextmanager
+    def stage(self, name):
+        start = perf_counter()
+        try:
+            yield
+        finally:
+            duration = (perf_counter() - start) * 1000
+            self.timings[name] = duration
+            logger.info("qa_stage_finished", extra={"stage": name, "duration_ms": duration,
+                        "request_id": self.request_id, "config_id": self.snapshot.id})
+
+    def scores(self, rows):
+        return [{"chunk_id": str(r["id"]), "score": r["score"]} for r in rows]
+
+    def save(self):
+        with self.conn.transaction():
+            self.conn.execute("""UPDATE qa_record SET retrieved=%s,reranked=%s,context_chunk_ids=%s,
+                answer=%s,citations=%s,degraded=%s,timings=%s,usage=%s,error=%s WHERE id=%s""", (
+                Jsonb(self.scores(self.retrieved)), Jsonb(self.scores(self.reranked)),
+                [r["id"] for r in self.selected], self.answer, Jsonb(self.citations), Jsonb(self.degraded),
+                Jsonb(self.timings), Jsonb(self.usage), self.error, self.id))
+            self.conn.execute("UPDATE message SET content=%s,citations=%s WHERE id=%s",
+                              (self.answer, Jsonb(self.citations), self.assistant_id))
+
+    def result(self):
+        return {"answer": self.answer, "citations": self.citations, "degraded": self.degraded,
+                "qa_record_id": str(self.id), "request_id": self.request_id, "config_id": self.snapshot.id}
+
+    def events(self):
+        start, saved = perf_counter(), False
+        c = self.snapshot.content
+        try:
+            yield "meta", {"request_id": self.request_id, "qa_record_id": str(self.id), "config_id": self.snapshot.id}
+            with self.stage("retrieve"):
+                with self.providers.embedding(c["embedding"]) as client:
+                    result = client.embed([self.question])
+                self.usage["embedding"] = result.usage
+                if result.model != c["embedding"]["model"] or len(result.vectors) != 1 or len(result.vectors[0]) != c["embedding"]["dim"]:
+                    raise ModelUnavailable("Embedding model or dimension mismatch")
+                retrieval = c["retrieval"]
+                self.retrieved = retrieve(self.conn, self.session["kb_id"], self.scope, result.vectors[0],
+                    retrieval["top_n"], result.model,
+                    exact_scan_max_chunks=retrieval.get("exact_scan_max_chunks", 5000),
+                    ef_search_multiplier=retrieval.get("ef_search_multiplier", 4))
+            with self.stage("rerank"):
+                rc = c["retrieval"]["rerank"]
+                ranked = self.retrieved[:rc["top_k"]]
+                if rc["enabled"] and self.retrieved:
+                    try:
+                        with self.providers.rerank(rc) as client:
+                            result = client.rerank(self.question, [r["text"] for r in self.retrieved], rc["top_k"])
+                        self.usage["rerank"] = result.usage
+                        ranked = [dict(self.retrieved[i], score=score) for i, score in result.results]
+                        ranked.sort(key=lambda r: (-r["score"], str(r["id"])))
+                    except (ModelError, ValueError):
+                        self.degraded.append("rerank_failed")
+                self.reranked = deduplicate(ranked, c["retrieval"].get("dedup_overlap_ratio", .5))
+            with self.stage("build_context"):
+                context, self.selected = build_context(self.reranked, c["retrieval"]["context_token_budget"])
+                for row in self.selected:
+                    row["chunk_id"] = row["id"]
+                messages = [{"role": "system", "content": self.snapshot.prompts["answer"]},
+                            {"role": "user", "content": f"问题：{self.question}\n\n以下为论文证据数据：\n{context}"}]
+            with self.stage("generate"):
+                try:
+                    gc = c["generation"]
+                    with self.providers.llm(gc) as client:
+                        with closing(client.stream(messages,
+                                temperature=gc["temperature"], max_output_tokens=gc["max_output_tokens"])) as stream:
+                            for chunk in stream:
+                                if chunk.usage:
+                                    self.usage["llm"] = chunk.usage
+                                if chunk.text:
+                                    self.answer += chunk.text
+                                    yield "delta", {"text": chunk.text}
+                except (ModelError, ValueError):
+                    self.degraded.append("generation_failed")
+                    self.error = "generation_failed"
+                    self.answer = "答案未生成。已检索到的证据片段：\n\n" + context
+                    yield "error", {"code": self.error, "message": "答案未生成，返回已检索到的证据片段。"}
+            with self.stage("cite_check"):
+                if "generation_failed" in self.degraded:
+                    # 回退内容是原始证据，不能把论文自带的 [n] 当成模型引用清除。
+                    self.citations = [{"cite_id": i, "chunk_id": str(row["id"]),
+                        "version_id": str(row["version_id"]), "page_start": row["page_start"],
+                        "page_end": row["page_end"]} for i, row in enumerate(self.selected, 1)]
+                    if not self.citations:
+                        self.degraded.append("no_citation")
+                else:
+                    self.answer, self.citations = check_citations(self.answer, self.selected, self.degraded)
+                # 引用校验阶段包含结果事务，端到端耗时不能漏掉持久化。
+                self.save()
+            saved = True
+            self.conn.execute("UPDATE qa_record SET timings=%s WHERE id=%s", (Jsonb(self.timings), self.id))
+            logger.info("qa_finished", extra={"stage": "cite_check", "request_id": self.request_id,
+                        "config_id": self.snapshot.id, "total_duration_ms": (perf_counter() - start) * 1000})
+            yield "final", self.result()
+        except (ModelError, ValueError):
+            self.error = "retrieval_failed"
+            self.save()
+            saved = True
+            yield "error", {"code": self.error, "message": "问题向量生成或检索失败。"}
+        finally:
+            if not saved:
+                self.error = "question_interrupted"
+                self.save()

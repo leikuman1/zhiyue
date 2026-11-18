@@ -5,6 +5,7 @@ description = "智阅：论文 PDF 知识库问答基础设施"
 requires-python = ">=3.11"
 dependencies = [
   "fastapi>=0.115,<1",
+  "anyio>=4,<5",
   "uvicorn>=0.34,<1",
   "httpx>=0.28,<1",
   "psycopg[binary]>=3.2,<4",
