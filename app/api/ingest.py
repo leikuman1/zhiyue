@@ -82,9 +82,9 @@ def get_document(document_id: UUID, conn=Depends(connection)):
 
 @router.post("/kbs/{kb_id}/documents")
 def upload(kb_id: UUID, file: UploadFile = File(), config: str | None = Form(default=None),
-           conn=Depends(connection), cfg=Depends(settings), store=Depends(file_store), cap=Depends(limits)):
+           title: str | None = Form(default=None, max_length=1000), conn=Depends(connection), cfg=Depends(settings), store=Depends(file_store), cap=Depends(limits)):
     get_kb(kb_id, conn)
-    result, status = upload_document(conn, kb_id, file.file, config_named(config, cfg), store, cap)
+    result, status = upload_document(conn, kb_id, file.file, config_named(config, cfg), store, cap, title=title)
     return JSONResponse(jsonable_encoder(result), status_code=status)
 
 

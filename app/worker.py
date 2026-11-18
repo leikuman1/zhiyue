@@ -21,6 +21,7 @@ from app.core.ids import new_id
 from app.core.logging import configure_logging, task_id_var
 from app.core.settings import ROOT, Settings
 from app.ingest.pipeline import ChunkConfig, PipelineError, chunker_for, parser_for
+from app.ingest.structured import embedding_text
 from app.providers.clients import EmbeddingClient
 
 logger = logging.getLogger("zhiyue")
@@ -190,6 +191,7 @@ class Worker:
             self._check_model(conn, version)
             conn.execute("DELETE FROM chunk WHERE version_id=%s", (version["id"],))
             conn.execute("UPDATE document_version SET status='processing',error=NULL WHERE id=%s", (version["id"],))
+            version["manual_title"] = document["title"] if document["title_source"] != "parsed" else None
             return version
 
     def _write(self, task, drafts, vectors, model):
@@ -209,10 +211,17 @@ class Worker:
         with self._locked(task) as (conn, version, document):
             self._check_document(document)
             self._check_model(conn, version)
-            conn.execute("""UPDATE document_version SET status='ready',page_count=%s,
+            low_quality = parsed.parse_report.get("quality") == "low_quality"
+            conn.execute("""UPDATE document_version SET status=%s,page_count=%s,
                 parse_report=%s,error=NULL WHERE id=%s""",
-                (parsed.page_count, Jsonb(parsed.parse_report), version["id"]))
-            if document["current_version_id"] is None or document["current_version_id"] < version["id"]:
+                ("low_quality" if low_quality else "ready", parsed.page_count,
+                 Jsonb(parsed.parse_report), version["id"]))
+            latest = document["current_version_id"] is None or document["current_version_id"] < version["id"]
+            if parsed.title and latest and (not low_quality or document["current_version_id"] is None):
+                conn.execute("""UPDATE document SET title=%s,title_source='parsed'
+                    WHERE id=%s AND (title IS NULL OR title_source='parsed')""",
+                    (parsed.title, document["id"]))
+            if not low_quality and latest:
                 conn.execute("UPDATE document SET current_version_id=%s WHERE id=%s", (version["id"], document["id"]))
             timings["activate"] = (time.perf_counter() - activation_start) * 1000
             timings["total"] = (time.perf_counter() - started) * 1000
@@ -289,14 +298,15 @@ class Worker:
                 summary["page_count"] = parsed.page_count
             with stage("chunk"):
                 drafts = chunker_for(content.get("chunk", {})).chunk(parsed, ChunkConfig.from_dict(content["chunk"]))
-                if not drafts:
+                if not drafts and parsed.parse_report.get("quality") != "low_quality":
                     raise PipelineError("empty_chunks")
                 summary["chunk_count"] = len(drafts)
-            client = self.embedding_factory(content)
+            client = self.embedding_factory(content) if drafts else None
             for offset in range(0, len(drafts), self.batch_size):
                 batch = drafts[offset:offset + self.batch_size]
                 with stage("embed"):
-                    result = client.embed([draft.text for draft in batch])
+                    chunk_cfg = ChunkConfig.from_dict(content["chunk"])
+                    result = client.embed([embedding_text(draft, version.get("manual_title") or parsed.title, chunk_cfg) for draft in batch])
                     summary["embedding_batches"] += 1
                     for key, value in result.usage.items():
                         if type(value) is int and value >= 0:
