@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>智阅 · 基础问答</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, "Microsoft YaHei", sans-serif; color: #233144; background: #f4f6f9; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 1120px; margin: 0 auto; padding: 32px 20px; }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    h2 { margin: 0 0 16px; font-size: 19px; }
+    p { line-height: 1.6; }
+    .muted { color: #58677b; font-size: 14px; }
+    .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; margin-top: 24px; align-items: start; }
+    .panel { background: #fff; border: 1px solid #dce2eb; border-radius: 12px; padding: 22px; min-width: 0; }
+    .stack { display: grid; gap: 20px; min-width: 0; }
+    label, legend { font-weight: 600; font-size: 14px; }
+    select, textarea { width: 100%; border: 1px solid #aebaca; border-radius: 6px; padding: 10px; background: #fff; color: inherit; font: inherit; margin: 8px 0 12px; }
+    textarea { min-height: 116px; resize: vertical; line-height: 1.6; }
+    button { font: inherit; border: 1px solid #b8c5d7; border-radius: 6px; padding: 8px 12px; background: #fff; color: #214d88; cursor: pointer; }
+    button.primary { background: #235ca3; color: #fff; border-color: #235ca3; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    :focus-visible { outline: 3px solid #599ce3; outline-offset: 3px; }
+    fieldset { border: 0; margin: 20px 0; padding: 0; min-width: 0; }
+    legend { padding: 0; }
+    #documents { max-height: 300px; overflow-y: auto; margin-top: 12px; }
+    .document { display: flex; gap: 8px; align-items: start; padding: 8px 0; font-weight: 400; overflow-wrap: anywhere; line-height: 1.5; }
+    .document input { margin: 4px 0 0; flex-shrink: 0; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .answer, .chunk-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.85; }
+    .answer { min-height: 100px; }
+    .citation { padding: 0 4px; margin: 0 2px; line-height: 1.5; font-size: inherit; vertical-align: baseline; }
+    .notice { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 6px; padding: 12px; font-size: 14px; line-height: 1.6; }
+    .error { background: #fff1f0; color: #9b2525; border: 1px solid #efc1bd; margin: 12px 0; }
+    .warning { background: #fff8e7; color: #765210; border: 1px solid #ead39d; margin: 16px 0 0; }
+    .metadata { font-size: 12px; color: #58677b; overflow-wrap: anywhere; line-height: 1.8; margin-top: 16px; }
+    .metadata div { margin: 3px 0; }
+    #chunk-info { margin: 0 0 14px; }
+    [hidden] { display: none !important; }
+    @media (max-width: 760px) { main { padding: 22px 14px; } .layout { grid-template-columns: 1fr; } .panel { padding: 18px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>智阅 · 基础问答</h1>
+    <p class="muted">选择知识库和检索范围，依据论文提问。回答完成后，点击引用编号查看原文片段。</p>
+    <div class="layout">
+      <aside class="panel" aria-label="检索范围">
+        <h2>检索范围</h2>
+        <label for="kb">知识库</label>
+        <select id="kb" disabled><option value="">正在加载知识库…</option></select>
+        <button id="refresh" type="button">刷新列表</button>
+        <fieldset id="scope" disabled>
+          <legend>指定文档（可多选）</legend>
+          <p id="scope-summary" class="muted">未选择文档时检索整个知识库。</p>
+          <button id="clear-docs" type="button">清空选择 · 整库检索</button>
+          <div id="documents" aria-live="polite"></div>
+        </fieldset>
+        <button id="new-session" type="button" disabled>创建会话</button>
+        <p id="session-status" class="muted" role="status">尚未创建会话，首次提问时自动创建。</p>
+        <div id="scope-error" class="notice error" role="alert" hidden></div>
+      </aside>
+      <div class="stack">
+        <section class="panel" aria-labelledby="question-title">
+          <h2 id="question-title">提出问题</h2>
+          <form id="question-form">
+            <label for="question">问题内容</label>
+            <textarea id="question" required placeholder="例如：这篇论文使用了哪些训练数据？"></textarea>
+            <div class="actions">
+              <button id="send" class="primary" type="submit" disabled>发送问题</button>
+              <span id="status" class="muted" role="status">请选择知识库。</span>
+            </div>
+          </form>
+          <div id="qa-error" class="notice error" role="alert" hidden></div>
+        </section>
+        <section class="panel" aria-labelledby="answer-title">
+          <h2 id="answer-title">回答</h2>
+          <p id="asked-question" class="muted" hidden></p>
+          <div id="answer" class="answer" aria-busy="false">回答将在这里逐步显示。</div>
+          <div id="degraded" class="notice warning" role="status" hidden></div>
+          <div id="metadata" class="metadata"></div>
+        </section>
+        <section id="chunk-panel" class="panel" aria-labelledby="chunk-title" hidden>
+          <h2 id="chunk-title" tabindex="-1">引用原文</h2>
+          <p id="chunk-status" class="muted" role="status"></p>
+          <div id="chunk-error" class="notice error" role="alert" hidden></div>
+          <p id="chunk-info" class="muted"></p>
+          <div id="chunk-text" class="chunk-text"></div>
+        </section>
+      </div>
+    </div>
+    <noscript><p>此页面需要启用 JavaScript 才能加载知识库和发送问题。</p></noscript>
+  </main>
+  <script>
+    "use strict";
+    const $ = (id) => document.getElementById(id);
+    const state = { busy: false, loading: false, ready: false, sessionId: null, chunkRequest: 0, chunkController: null };
+    const idPath = (id) => encodeURIComponent(id);
+
+    function showError(id, error) {
+      $(id).textContent = error instanceof Error ? error.message : String(error);
+      $(id).hidden = false;
+    }
+    function clearError(id) {
+      $(id).textContent = "";
+      $(id).hidden = true;
+    }
+    function updateControls() {
+      const locked = state.busy || state.loading;
+      $("kb").disabled = locked || !$("kb").value;
+      $("refresh").disabled = locked;
+      $("scope").disabled = locked || !state.ready;
+      $("new-session").disabled = locked || !state.ready;
+      $("send").disabled = locked || !state.ready;
+      $("question").disabled = state.busy;
+      $("refresh").textContent = state.loading ? "加载中…" : "刷新列表";
+      $("answer").setAttribute("aria-busy", String(state.busy));
+    }
+    function documentIds() {
+      return Array.from($("documents").querySelectorAll("input:checked"), (input) => input.value);
+    }
+    function updateScope() {
+      const count = documentIds().length;
+      $("scope-summary").textContent = count ? `已选择 ${count} 篇文档，本次提问仅检索这些文档。` : "未选择文档：检索整个知识库。";
+    }
+    function resetAnswer() {
+      $("answer").textContent = "回答将在这里逐步显示。";
+      $("asked-question").hidden = true;
+      $("degraded").hidden = true;
+      $("metadata").replaceChildren();
+      $("chunk-panel").hidden = true;
+      state.chunkRequest += 1;
+      if (state.chunkController) state.chunkController.abort();
+      clearError("qa-error");
+    }
+    function errorMessage(data, fallback) {
+      const detail = data && (data.error || data.detail || data);
+      if (typeof detail === "string") return detail;
+      if (Array.isArray(detail)) return detail.map((item) => item.msg || JSON.stringify(item)).join("；");
+      if (detail && (detail.code || detail.message)) return [detail.code, detail.message].filter(Boolean).join("：");
+      return fallback;
+    }
+    async function request(path, options = {}) {
+      const response = await fetch(path, options);
+      if (!response.ok) {
+        let data = null;
+        try { data = await response.json(); } catch (_) { /* 非 JSON 错误使用 HTTP 状态。 */ }
+        const requestId = response.headers.get("X-Request-ID");
+        throw new Error(errorMessage(data, `请求失败（HTTP ${response.status}）`) + (requestId ? `\n请求 ID：${requestId}` : ""));
+      }
+      return response;
+    }
+    async function post(path, body, stream = false) {
+      return request(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": stream ? "text/event-stream" : "application/json" },
+        body: JSON.stringify(body)
+      });
+    }
+    async function loadDocuments() {
+      state.ready = false;
+      state.sessionId = null;
+      $("session-status").textContent = "尚未创建会话，首次提问时自动创建。";
+      $("new-session").textContent = "创建会话";
+      $("documents").textContent = "正在加载文档…";
+      updateScope();
+      resetAnswer();
+      if (!$("kb").value) {
+        $("documents").textContent = "请先选择知识库。";
+        return;
+      }
+      const response = await request(`/kbs/${idPath($("kb").value)}/documents`);
+      const documents = await response.json();
+      if (!Array.isArray(documents)) throw new Error("文档列表响应格式不正确。");
+      $("documents").replaceChildren();
+      for (const doc of documents) {
+        const label = document.createElement("label");
+        label.className = "document";
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.value = doc.id;
+        input.disabled = !doc.current_version_id || doc.current_version_status !== "ready";
+        input.addEventListener("change", updateScope);
+        const text = document.createElement("span");
+        text.textContent = (doc.title || "未命名文档") + (input.disabled ? "（暂无可用版本）" : "");
+        label.append(input, text);
+        $("documents").append(label);
+      }
+      if (!documents.length) $("documents").textContent = "此知识库暂无文档，请先完成文档入库。";
+      state.ready = true;
+      $("status").textContent = "可以提问；每次提问独立检索。";
+    }
+    async function loadKnowledgeBases() {
+      state.loading = true;
+      state.ready = false;
+      clearError("scope-error");
+      updateControls();
+      try {
+        const previous = $("kb").value;
+        const response = await request("/kbs");
+        const kbs = await response.json();
+        if (!Array.isArray(kbs)) throw new Error("知识库列表响应格式不正确。");
+        $("kb").replaceChildren();
+        for (const kb of kbs) {
+          const option = document.createElement("option");
+          option.value = kb.id;
+          option.textContent = kb.name || "未命名知识库";
+          $("kb").append(option);
+        }
+        if (kbs.some((kb) => String(kb.id) === previous)) $("kb").value = previous;
+        if (!kbs.length) {
+          const option = document.createElement("option");
+          option.value = "";
+          option.textContent = "暂无知识库";
+          $("kb").append(option);
+          $("status").textContent = "请先创建知识库并完成文档入库。";
+        }
+        await loadDocuments();
+      } catch (error) {
+        showError("scope-error", error);
+        $("documents").textContent = "列表加载失败，请刷新重试。";
+        $("status").textContent = "列表加载失败。";
+      } finally {
+        state.loading = false;
+        updateControls();
+      }
+    }
+    async function createSession(ids) {
+      $("session-status").textContent = "正在创建会话…";
+      const response = await post(`/kbs/${idPath($("kb").value)}/sessions`, { scope: { document_ids: ids } });
+      const session = await response.json();
+      if (!session.id) throw new Error("会话响应缺少 ID。");
+      state.sessionId = session.id;
+      $("session-status").textContent = `当前会话：${session.id}`;
+      $("new-session").textContent = "新建会话";
+    }
+    function renderMetadata(data) {
+      for (const [key, label] of [["request_id", "请求 ID"], ["qa_record_id", "问答记录 ID"], ["config_id", "配置 ID"]]) {
+        if (data[key] == null) continue;
+        let row = $("metadata").querySelector(`[data-key="${key}"]`);
+        if (!row) {
+          row = document.createElement("div");
+          row.dataset.key = key;
+          $("metadata").append(row);
+        }
+        row.textContent = `${label}：${data[key]}`;
+      }
+    }
+    function renderFinal(data) {
+      if (typeof data.answer !== "string" || !Array.isArray(data.citations)) throw new Error("最终回答响应格式不正确。");
+      const citations = new Map();
+      for (const citation of data.citations) {
+        const id = Number(citation.cite_id);
+        if (Number.isSafeInteger(id) && id > 0 && typeof citation.chunk_id === "string" && citation.chunk_id) citations.set(id, citation);
+      }
+      // 以服务端校验后的全文替换流式草稿，仅为合法引用创建按钮。
+      $("answer").replaceChildren();
+      let offset = 0;
+      for (const match of data.answer.matchAll(/\[(\d+)\]/g)) {
+        const text = document.createElement("span");
+        text.textContent = data.answer.slice(offset, match.index);
+        $("answer").append(text);
+        const fallback = Array.isArray(data.degraded) && data.degraded.includes("generation_failed");
+        const blockHeading = data.answer.slice(match.index).startsWith(`${match[0]} 论文：`)
+          && (match.index === 0 || data.answer.slice(0, match.index).endsWith("\n\n"));
+        const citation = (!fallback || blockHeading) ? citations.get(Number(match[1])) : undefined;
+        const marker = document.createElement(citation ? "button" : "span");
+        marker.textContent = match[0];
+        if (citation) {
+          marker.type = "button";
+          marker.className = "citation";
+          marker.setAttribute("aria-label", `查看引用 ${citation.cite_id} 的原文`);
+          marker.addEventListener("click", () => showChunk(citation));
+        }
+        $("answer").append(marker);
+        offset = match.index + match[0].length;
+      }
+      const tail = document.createElement("span");
+      tail.textContent = data.answer.slice(offset);
+      $("answer").append(tail);
+      const labels = {
+        rerank_failed: "重排失败，已使用向量召回结果。",
+        invalid_citation_removed: "回答中的非法引用已移除。",
+        no_citation: "回答没有合法引用。",
+        generation_failed: "答案未生成，以下内容为检索到的证据片段。"
+      };
+      const degraded = Array.isArray(data.degraded) ? data.degraded : [];
+      $("degraded").textContent = degraded.map((code) => labels[code] || `降级提示：${code}`).join("\n");
+      $("degraded").hidden = degraded.length === 0;
+      renderMetadata(data);
+    }
+    // 按行解析 SSE，保留跨网络分块的 UTF-8、换行和多行 data。
+    async function readSSE(response, onEvent) {
+      if (!response.body) throw new Error("当前浏览器无法读取流式响应。");
+      if (!(response.headers.get("Content-Type") || "").toLowerCase().includes("text/event-stream")) throw new Error("服务器未返回 SSE 流。");
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "", event = "message", data = [], terminal = false;
+      function dispatch() {
+        if (data.length) terminal = onEvent(event, JSON.parse(data.join("\n"))) === true;
+        event = "message";
+        data = [];
+      }
+      function line(value) {
+        if (!value) { dispatch(); return; }
+        if (value.startsWith(":")) return;
+        const colon = value.indexOf(":");
+        const field = colon < 0 ? value : value.slice(0, colon);
+        let valueText = colon < 0 ? "" : value.slice(colon + 1);
+        if (valueText.startsWith(" ")) valueText = valueText.slice(1);
+        if (field === "event") event = valueText;
+        if (field === "data") data.push(valueText);
+      }
+      function consume(end) {
+        let match;
+        while (!terminal && (match = /\r\n|\r|\n/.exec(buffer))) {
+          if (!end && match[0] === "\r" && match.index === buffer.length - 1) break;
+          const value = buffer.slice(0, match.index);
+          buffer = buffer.slice(match.index + match[0].length);
+          line(value);
+        }
+        if (end && !terminal) {
+          if (buffer) line(buffer);
+          buffer = "";
+          if (!terminal) dispatch();
+        }
+      }
+      try {
+        while (!terminal) {
+          const { value, done } = await reader.read();
+          buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+          consume(done);
+          if (done) break;
+        }
+      } finally {
+        try { await reader.cancel(); } catch (_) { /* 连接可能已关闭。 */ }
+        reader.releaseLock();
+      }
+    }
+    async function sendQuestion(event) {
+      event.preventDefault();
+      if (state.busy || state.loading || !state.ready) return;
+      const content = $("question").value.trim();
+      if (!content) { showError("qa-error", "请输入问题内容。"); return; }
+      const ids = documentIds();
+      state.busy = true;
+      resetAnswer();
+      $("asked-question").textContent = `本次问题：${content}`;
+      $("asked-question").hidden = false;
+      $("answer").textContent = "";
+      $("send").textContent = "回答中…";
+      $("status").textContent = "正在准备问答…";
+      updateControls();
+      let finalReceived = false, streamError = false;
+      try {
+        if (!state.sessionId) await createSession(ids);
+        const response = await post(`/sessions/${idPath(state.sessionId)}/messages`, { content, scope: { document_ids: ids }, stream: true }, true);
+        const requestId = response.headers.get("X-Request-ID");
+        if (requestId) renderMetadata({ request_id: requestId });
+        $("status").textContent = "正在检索并生成回答…";
+        await readSSE(response, (type, data) => {
+          if (type === "meta") renderMetadata(data);
+          if (type === "delta") {
+            if (typeof data.text !== "string") throw new Error("回答增量响应格式不正确。");
+            $("answer").textContent += data.text;
+            $("status").textContent = "正在生成回答…";
+          }
+          if (type === "error") {
+            streamError = true;
+            showError("qa-error", errorMessage(data, "问答生成失败。"));
+          }
+          if (type === "final") {
+            renderFinal(data);
+            finalReceived = true;
+            return true;
+          }
+          return false;
+        });
+        if (!finalReceived && !streamError) throw new Error("响应流提前结束，未收到最终回答。当前文本尚未完成引用校验。");
+        $("status").textContent = finalReceived ? (streamError ? "回答已结束，请查看错误提示。" : "回答完成。") : "问答失败，当前文本未完成引用校验。";
+      } catch (error) {
+        showError("qa-error", error);
+        $("status").textContent = "问答失败，可重新发送问题。";
+      } finally {
+        if (!finalReceived && !$("answer").textContent) $("answer").textContent = "未收到回答。";
+        if (!state.sessionId) $("session-status").textContent = "尚未创建会话，可重试。";
+        state.busy = false;
+        $("send").textContent = "发送问题";
+        updateControls();
+      }
+    }
+    async function showChunk(citation) {
+      const requestNumber = ++state.chunkRequest;
+      if (state.chunkController) state.chunkController.abort();
+      state.chunkController = new AbortController();
+      $("chunk-panel").hidden = false;
+      $("chunk-title").textContent = `引用 [${citation.cite_id}] · 原文片段`;
+      $("chunk-status").textContent = "正在加载原文…";
+      $("chunk-info").textContent = "";
+      $("chunk-text").textContent = "";
+      clearError("chunk-error");
+      $("chunk-title").focus();
+      try {
+        const response = await request(`/chunks/${idPath(citation.chunk_id)}`, { signal: state.chunkController.signal });
+        const chunk = await response.json();
+        if (requestNumber !== state.chunkRequest) return;
+        const pages = chunk.page_start == null ? "未知" : (chunk.page_end != null && chunk.page_end !== chunk.page_start ? `${chunk.page_start}–${chunk.page_end}` : String(chunk.page_start));
+        const section = Array.isArray(chunk.section_path) ? chunk.section_path.join(" > ") : chunk.section_path;
+        $("chunk-info").textContent = `文档：${chunk.document_title || "未命名文档"}\n章节：${section || "未标注"}\nPDF 页码：${pages}`;
+        $("chunk-info").style.whiteSpace = "pre-wrap";
+        $("chunk-text").textContent = chunk.text || "此片段没有文本。";
+        $("chunk-status").textContent = "原文加载完成。";
+      } catch (error) {
+        if (requestNumber !== state.chunkRequest) return;
+        showError("chunk-error", error);
+        $("chunk-status").textContent = "原文加载失败，可再次点击引用重试。";
+      }
+    }
+    $("refresh").addEventListener("click", loadKnowledgeBases);
+    $("kb").addEventListener("change", async () => {
+      state.loading = true;
+      clearError("scope-error");
+      updateControls();
+      try { await loadDocuments(); }
+      catch (error) {
+        showError("scope-error", error);
+        $("documents").textContent = "文档加载失败，请刷新重试。";
+        $("status").textContent = "文档加载失败。";
+      } finally { state.loading = false; updateControls(); }
+    });
+    $("clear-docs").addEventListener("click", () => {
+      for (const input of $("documents").querySelectorAll("input")) input.checked = false;
+      updateScope();
+    });
+    $("new-session").addEventListener("click", async () => {
+      if (state.busy || state.loading || !state.ready) return;
+      state.busy = true;
+      clearError("scope-error");
+      $("new-session").textContent = "创建中…";
+      updateControls();
+      const previous = state.sessionId;
+      try {
+        await createSession(documentIds());
+        resetAnswer();
+      } catch (error) {
+        showError("scope-error", error);
+        $("session-status").textContent = previous ? `创建失败，仍使用会话：${previous}` : "会话创建失败，可重试。";
+      } finally {
+        state.busy = false;
+        $("new-session").textContent = state.sessionId ? "新建会话" : "创建会话";
+        updateControls();
+      }
+    });
+    $("question-form").addEventListener("submit", sendQuestion);
+    loadKnowledgeBases();
+  </script>
+</body>
+</html>

@@ -25,6 +25,10 @@ retrieval:
     model: ${RERANK_MODEL}
     top_k: 6
   context_token_budget: 3000
+  context_count_strategy: cjk1-other-quarter-v1
+  exact_scan_max_chunks: 5000
+  ef_search_multiplier: 4
+  dedup_overlap_ratio: 0.5
 generation:
   provider: openai-compatible
   model: ${LLM_MODEL}
