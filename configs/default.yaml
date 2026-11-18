@@ -36,7 +36,7 @@ generation:
   max_output_tokens: 1024
 rewrite:
   provider: openai-compatible
-  model: ${LLM_MODEL}
+  model: ${REWRITE_MODEL}
   temperature: 0
   max_output_tokens: 200
 sufficiency:
@@ -46,6 +46,9 @@ sufficiency:
 history:
   max_turns: 4
   token_budget: 1000
+  assistant_max_tokens: 300
+  recent_document_turns: 4
+  count_strategy: cjk1-other-quarter-v1
 refusal:
   rerank_score_threshold: null  # M5/M7 校准前不设置业务阈值
   llm_sufficiency_check: true

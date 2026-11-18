@@ -1,4 +1,4 @@
-"""M3 单轮问答：仅依赖 provider 接口，事件在持久化完成后结束。"""
+"""M3/M4 问答与多轮改写：仅依赖 provider 接口，持久化后结束事件。"""
 from contextlib import closing, contextmanager
 from difflib import SequenceMatcher
 import json
@@ -13,6 +13,7 @@ from app.core.errors import ModelError, ModelUnavailable
 from app.core.ids import new_id
 from app.ingest.service import IngestError
 from app.ingest.structured import estimate_tokens
+from app.qa.rewrite import load_history, narrow_scope, rewrite_messages, validate_rewrite
 
 logger = logging.getLogger("zhiyue.qa")
 
@@ -47,7 +48,19 @@ def validate_config(conn, kb_id, snapshot):
             raise ValueError()
         if retrieval["rerank"]["provider"] != "rerank-compatible":
             raise ValueError()
-        if not snapshot.prompts["answer"].strip():
+        if not snapshot.prompts["answer"].strip() or not snapshot.prompts["rewrite"].strip():
+            raise ValueError()
+        rewrite = c["rewrite"]
+        if (rewrite["provider"] != "openai-compatible" or not isinstance(rewrite["model"], str)
+                or not rewrite["model"].strip() or rewrite["temperature"] != 0
+                or type(rewrite["max_output_tokens"]) is not int or rewrite["max_output_tokens"] < 1):
+            raise ValueError()
+        for key, default in (("max_turns", 4), ("token_budget", 1000),
+                             ("assistant_max_tokens", 300), ("recent_document_turns", 4)):
+            value = c["history"][key] if key in ("max_turns", "token_budget") else c["history"].get(key, default)
+            if type(value) is not int or value < 1:
+                raise ValueError()
+        if c["history"].get("count_strategy", "cjk1-other-quarter-v1") != "cjk1-other-quarter-v1":
             raise ValueError()
         if max(40, retrieval["top_n"] * retrieval.get("ef_search_multiplier", 4)) > 1000:
             raise ValueError()
@@ -62,6 +75,8 @@ def validate_config(conn, kb_id, snapshot):
 def retrieve(conn, kb_id, scope, vector, top_n, model, *, exact_scan_max_chunks=5000, ef_search_multiplier=4):
     if not vector or not all(math.isfinite(x) for x in vector) or not any(vector):
         raise ModelUnavailable("Invalid query embedding")
+    if scope.get("empty"):
+        return []
     encoded = json.dumps(vector)
     where = "c.kb_id=%s AND d.status='active' AND c.version_id=d.current_version_id"
     params = [kb_id]
@@ -145,8 +160,9 @@ def check_citations(answer, rows, degraded):
 
 
 class Question:
-    def __init__(self, conn, session, question, scope, snapshot, request_id, providers):
+    def __init__(self, conn, session, question, scope, snapshot, request_id, providers, *, explicit_scope=False):
         self.conn, self.session, self.question, self.scope = conn, session, question, scope
+        self.question_rewritten, self.explicit_scope = question, explicit_scope
         self.snapshot, self.request_id, self.providers = snapshot, request_id, providers
         self.id, self.user_id, self.assistant_id = new_id(), new_id(), new_id()
         self.timings, self.usage, self.degraded = {}, {}, []
@@ -164,8 +180,8 @@ class Question:
             conn.execute("UPDATE message SET qa_record_id=%s WHERE id=%s", (self.id, self.assistant_id))
 
     @contextmanager
-    def stage(self, name):
-        start = perf_counter()
+    def stage(self, name, start=None):
+        start = perf_counter() if start is None else start
         try:
             yield
         finally:
@@ -174,31 +190,68 @@ class Question:
             logger.info("qa_stage_finished", extra={"stage": name, "duration_ms": duration,
                         "request_id": self.request_id, "config_id": self.snapshot.id})
 
+    def rewrite(self):
+        start = perf_counter()
+        has_history, history, documents = load_history(self.conn, self.session["id"], self.user_id,
+                                                       self.snapshot.content["history"])
+        if not has_history:
+            return start
+        changed, narrowed = False, False
+        with self.stage("rewrite", start):
+            try:
+                config = self.snapshot.content["rewrite"]
+                messages = rewrite_messages(self.snapshot.prompts["rewrite"], self.question, history, documents)
+                with self.providers.llm(config) as client:
+                    # Provider-level model logs must use the same stage as QA.
+                    client.STAGE = "rewrite"
+                    result = client.complete(messages, temperature=config["temperature"],
+                                             max_output_tokens=config["max_output_tokens"])
+                self.usage["rewrite"] = result.usage
+                rewritten, ids, changed = validate_rewrite(result.text, self.question, documents)
+                self.question_rewritten = rewritten
+                if not self.explicit_scope:
+                    self.scope = narrow_scope(self.session["scope"], ids)
+                    default_ids = set(self.session["scope"]["document_ids"])
+                    narrowed = bool(self.scope.get("empty") or
+                                    (ids and (not default_ids or set(self.scope["document_ids"]) < default_ids)))
+            except (ModelError, ValueError, TypeError):
+                self.degraded.append("rewrite_failed")
+            logger.info("qa_rewrite_finished", extra={"stage": "rewrite", "request_id": self.request_id,
+                        "config_id": self.snapshot.id, "changed": changed, "scope_narrowed": narrowed})
+        self.conn.execute("UPDATE qa_record SET scope=%s,question_rewritten=%s WHERE id=%s",
+                          (Jsonb(self.scope), self.question_rewritten, self.id))
+
     def scores(self, rows):
         return [{"chunk_id": str(r["id"]), "score": r["score"]} for r in rows]
 
     def save(self):
         with self.conn.transaction():
             self.conn.execute("""UPDATE qa_record SET retrieved=%s,reranked=%s,context_chunk_ids=%s,
-                answer=%s,citations=%s,degraded=%s,timings=%s,usage=%s,error=%s WHERE id=%s""", (
+                answer=%s,citations=%s,degraded=%s,timings=%s,usage=%s,error=%s,
+                scope=%s,question_rewritten=%s WHERE id=%s""", (
                 Jsonb(self.scores(self.retrieved)), Jsonb(self.scores(self.reranked)),
                 [r["id"] for r in self.selected], self.answer, Jsonb(self.citations), Jsonb(self.degraded),
-                Jsonb(self.timings), Jsonb(self.usage), self.error, self.id))
+                Jsonb(self.timings), Jsonb(self.usage), self.error, Jsonb(self.scope), self.question_rewritten, self.id))
             self.conn.execute("UPDATE message SET content=%s,citations=%s WHERE id=%s",
                               (self.answer, Jsonb(self.citations), self.assistant_id))
 
     def result(self):
         return {"answer": self.answer, "citations": self.citations, "degraded": self.degraded,
-                "qa_record_id": str(self.id), "request_id": self.request_id, "config_id": self.snapshot.id}
+                "qa_record_id": str(self.id), "request_id": self.request_id, "config_id": self.snapshot.id,
+                "scope": self.scope, "question_rewritten": self.question_rewritten}
 
     def events(self):
         start, saved = perf_counter(), False
         c = self.snapshot.content
         try:
-            yield "meta", {"request_id": self.request_id, "qa_record_id": str(self.id), "config_id": self.snapshot.id}
-            with self.stage("retrieve"):
+            # First-turn history lookup belongs to retrieval timing; no rewrite
+            # stage/model call is emitted for it. Later turns time the full rewrite.
+            retrieve_start = self.rewrite()
+            yield "meta", {"request_id": self.request_id, "qa_record_id": str(self.id), "config_id": self.snapshot.id,
+                           "scope": self.scope, "question_rewritten": self.question_rewritten}
+            with self.stage("retrieve", retrieve_start):
                 with self.providers.embedding(c["embedding"]) as client:
-                    result = client.embed([self.question])
+                    result = client.embed([self.question_rewritten])
                 self.usage["embedding"] = result.usage
                 if result.model != c["embedding"]["model"] or len(result.vectors) != 1 or len(result.vectors[0]) != c["embedding"]["dim"]:
                     raise ModelUnavailable("Embedding model or dimension mismatch")
@@ -213,7 +266,7 @@ class Question:
                 if rc["enabled"] and self.retrieved:
                     try:
                         with self.providers.rerank(rc) as client:
-                            result = client.rerank(self.question, [r["text"] for r in self.retrieved], rc["top_k"])
+                            result = client.rerank(self.question_rewritten, [r["text"] for r in self.retrieved], rc["top_k"])
                         self.usage["rerank"] = result.usage
                         ranked = [dict(self.retrieved[i], score=score) for i, score in result.results]
                         ranked.sort(key=lambda r: (-r["score"], str(r["id"])))
@@ -225,7 +278,7 @@ class Question:
                 for row in self.selected:
                     row["chunk_id"] = row["id"]
                 messages = [{"role": "system", "content": self.snapshot.prompts["answer"]},
-                            {"role": "user", "content": f"问题：{self.question}\n\n以下为论文证据数据：\n{context}"}]
+                            {"role": "user", "content": f"原问题：{self.question}\n独立检索问题：{self.question_rewritten}\n\n以下为论文证据数据：\n{context}"}]
             with self.stage("generate"):
                 try:
                     gc = c["generation"]

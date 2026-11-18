@@ -23,5 +23,10 @@
 - 软删除保留已引用文件与片段；物理清理策略留至 M7 前确定，批量上传在 M7 后补充。
 - M3 最小问答界面：`/qa`；问答接口支持 JSON / SSE，`final` 替换已流出的全文以修正引用。
 - M3 验收：`uv run pytest tests/test_m3_acceptance.py -q`；10 篇 / 20 问为合成回归，真实论文人工质量验收待补。
-- M3 默认纯向量 30 / Rerank 6 / 上下文 3000，语言跟随提问；仅片段预览，不实现 M4～M7。
+- M3 默认纯向量 30 / Rerank 6 / 上下文 3000，语言跟随提问；仅片段预览，不实现 M5～M7。
+- M4：`REWRITE_MODEL` 单独选模型，复用 LLM 连接；旧 .env 未设时回退 LLM_MODEL；首轮不改写。
+- M4 验收：`uv run pytest tests/test_m4_acceptance.py -q`；15 段合成多轮回归，真实人工质量验收待补。
+- M4 人工评测：`uv run python tests/manual_m4.py --run data/m4-review.json`；填写 ratings 后以 `--score` 校验阈值。
+- M4 历史最多 4 轮 / 1000 token、assistant 每条 300；生成不带历史；失败记 rewrite_failed。
+- M4 scope 为本轮实际范围；省略 scope 自动解析指代，显式 scope 优先；`empty: true` 表示交集为空。
 - 提交信息用中文；不将本地原始文件、模型输入或密钥写入日志。

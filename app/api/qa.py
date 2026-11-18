@@ -1,4 +1,4 @@
-"""M3 会话、单轮问答及引用查看接口。"""
+"""M3/M4 会话、多轮问答及引用查看接口。"""
 import json
 from pathlib import Path
 from uuid import UUID
@@ -92,7 +92,8 @@ def ask(session_id: UUID, body: MessageInput, conn=Depends(connection), cfg=Depe
     scope = validate_scope(conn, session["kb_id"], body.scope.data()) if body.scope is not None else session["scope"]
     snapshot = config_named(body.config, cfg)
     validate_config(conn, session["kb_id"], snapshot)
-    question = Question(conn, session, body.content, scope, snapshot, request_id_var.get(), clients)
+    question = Question(conn, session, body.content, scope, snapshot, request_id_var.get(), clients,
+                        explicit_scope=body.scope is not None)
     if body.stream:
         async def events():
             stream = question.events()
