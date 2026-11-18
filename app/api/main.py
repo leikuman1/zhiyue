@@ -1,4 +1,4 @@
-"""M0 仅提供 healthz，业务路由由后续阶段加入。"""
+"""HTTP 应用与请求追踪。"""
 import logging
 from time import perf_counter
 
@@ -50,6 +50,18 @@ def create_app():
     configure_logging()
     app = FastAPI(title="智阅", version="0.1.0")
     app.add_middleware(RequestTraceMiddleware)
+
+    from app.api.ingest import router
+    from app.ingest.service import IngestError
+
+    @app.exception_handler(IngestError)
+    async def ingest_error(request, exc):
+        message = exc.code
+        if exc.code == "previous_attempt_failed":
+            message = "Previous attempt failed; use POST /tasks/{task_id}/retry with the existing task ID."
+        return JSONResponse({"error": {"code": exc.code, "message": message}}, status_code=exc.status)
+
+    app.include_router(router)
 
     @app.get("/healthz")
     def healthz():

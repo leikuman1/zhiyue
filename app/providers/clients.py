@@ -89,7 +89,11 @@ class RerankClient(BaseClient):
                     seen.add(index)
                     results.append((index, number(row["relevance_score"])))
                 results.sort(key=lambda item: item[1], reverse=True)
-                return RerankResult(results, model_of(raw, self.model), usage_of(raw), elapsed(start))
+                # Some compatible endpoints report usage under meta.tokens.
+                usage_payload = raw
+                if raw.get("usage") is None and isinstance(raw.get("meta"), dict):
+                    usage_payload = {"usage": raw["meta"].get("tokens")}
+                return RerankResult(results, model_of(raw, self.model), usage_of(usage_payload), elapsed(start))
             except (KeyError, TypeError, ValueError, OverflowError):
                 raise ModelUnavailable("Invalid rerank response") from None
 

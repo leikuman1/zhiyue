@@ -1,13 +1,14 @@
-name: struct-chunk-rerank-v1
+name: baseline-ingest-v0
 parse:
-  strategy: pymupdf-2col-v1
+  strategy: pymupdf-plain-v0
   include_references: false
   quality:
     max_empty_page_ratio: 0.2
     max_garbled_ratio: 0.05
     min_total_chars: 2000
 chunk:
-  strategy: struct-v1
+  strategy: fixed-v0
+  tokenizer: "cl100k_base"
   max_tokens: 512
   overlap_tokens: 64
   min_section_tokens: 50

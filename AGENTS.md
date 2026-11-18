@@ -15,5 +15,8 @@
 - 维度默认 1024、范围 1..2000（vector HNSW）；改模型/维度必须显式迁移并重建。
 - 所有业务参数、解析后的模型名/维度、引用 Prompt 均参与 config_id；快照不可修改。
 - 不用 LangChain；模型调用只走 providers，超时/429/5xx 最多额外重试 3 次。
-- M0 只交付数据库和基础设施；Worker、解析、问答、评测逻辑由后续阶段实现。
+- M1 Worker：`uv run python -m app.worker`（默认一个；其他终端同命令可启动更多）。
+- M1 默认策略仅为 `pymupdf-plain-v0` / `fixed-v0`，不作为 M2 解析质量或正式评测结果。
+- 无引用文件：`uv run python -m app.ingest.cleanup` 只列出；停止 API/Worker 后加 `--delete` 清理。
+- 软删除保留已引用文件与片段；物理清理策略留至 M7 前确定，批量上传在 M7 后补充。
 - 提交信息用中文；不将本地原始文件、模型输入或密钥写入日志。
