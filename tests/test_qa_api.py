@@ -8,7 +8,7 @@ from app.api import ingest, qa
 from app.core.errors import ModelUnavailable
 from app.core.ids import new_id
 from app.core.settings import Settings
-from app.providers.types import EmbedResult, LLMChunk
+from app.providers.types import EmbedResult, LLMChunk, LLMResult
 from test_ingest_api import api
 
 
@@ -26,6 +26,12 @@ class FakeProviders:
         if self.error:
             raise ModelUnavailable("private provider payload")
         return EmbedResult([[1., 0., 0.]], "test-embedding", {"total_tokens": 4})
+
+    def complete(self, messages, **params):
+        import json
+        question = json.loads(messages[1]["content"])["question"]
+        return LLMResult(json.dumps({"standalone_question": question,
+            "referenced_document_ids": [], "changed": False}), "fake-llm")
 
     def stream(self, messages, **params):
         if self.generation_error:

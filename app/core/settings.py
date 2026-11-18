@@ -16,6 +16,7 @@ class Settings:
     embedding_dim: int
     rerank_model: str
     llm_model: str
+    rewrite_model: str = "gpt-4o-mini"
 
     @classmethod
     def from_env(cls):
@@ -30,4 +31,5 @@ class Settings:
             embedding_dim=dim,
             rerank_model=os.getenv("RERANK_MODEL", "BAAI/bge-reranker-v2-m3"),
             llm_model=os.getenv("LLM_MODEL", "gpt-4o-mini"),
+            rewrite_model=os.getenv("REWRITE_MODEL") or os.getenv("LLM_MODEL", "gpt-4o-mini"),
         )

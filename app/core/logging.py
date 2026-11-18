@@ -22,7 +22,7 @@ class JsonFormatter(logging.Formatter):
             "config_id": getattr(record, "config_id", None),
         }
         # Only explicitly allowed aggregate fields; never serialize arbitrary extras.
-        for key in ("page_count", "chunk_count", "embedding_batches", "usage", "total_duration_ms"):
+        for key in ("page_count", "chunk_count", "embedding_batches", "usage", "total_duration_ms", "changed", "scope_narrowed"):
             if hasattr(record, key):
                 payload[key] = getattr(record, key)
         return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))

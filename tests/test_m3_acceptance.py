@@ -31,7 +31,7 @@ from app.api import ingest, qa
 from app.core.config import ConfigSnapshot, normalize
 from app.core.errors import ModelUnavailable
 from app.core.logging import JsonFormatter
-from app.providers.types import EmbedResult, LLMChunk, RerankResult
+from app.providers.types import EmbedResult, LLMChunk, LLMResult, RerankResult
 from app.worker import Worker
 from pdf_factory import make_two_column_corpus
 from test_ingest_api import api  # noqa: F401 -- reuse real DB/API isolation
@@ -97,6 +97,11 @@ class MarkerRerank(ManagedClient):
 class EvidenceLLM(ManagedClient):
     def __init__(self, model, owner):
         self.model, self.owner = model, owner
+
+    def complete(self, messages, **params):
+        question = json.loads(messages[1]["content"])["question"]
+        return LLMResult(json.dumps({"standalone_question": question,
+            "referenced_document_ids": [], "changed": False}), self.model, {"output_tokens": 9})
 
     def stream(self, messages, **params):
         assert messages[0]["role"] == "system" and messages[1]["role"] == "user"
@@ -277,7 +282,8 @@ def test_acceptance_01_twenty_answers_have_legal_citations(twenty_answers):
         assert result["degraded"] == []
         assert record["question_raw"] == record["question_rewritten"] == gold.text
         assert record["config_id"] == env.snapshot.id
-        assert set(record["usage"]) == {"embedding", "rerank", "llm"}
+        assert set(record["usage"]) == ({"embedding", "rerank", "llm"} |
+                                        ({"rewrite"} if "rewrite" in record["timings"] else set()))
         assistant = next(m for m in messages if str(m["id"]) == record["message_id"])
         assert str(assistant["qa_record_id"]) == record["id"]
         assert assistant["role"] == "assistant" and assistant["content"] == result["answer"]
@@ -561,7 +567,8 @@ def test_acceptance_09_request_logs_cover_five_stages_and_timings(knowledge, cap
     assert len(finished) == 1
     total = finished[0]["total_duration_ms"]
     summed = sum(record["timings"].values())
-    assert total > 0 and abs(summed - total) / total < .1, (record["timings"], total)
+    # 模拟模型下总耗时仅几十毫秒，阶段外固定开销（约 5ms）会放大相对误差，故允许 10% 或 10ms 的较大者。
+    assert total > 0 and abs(summed - total) <= max(.1 * total, 10), (record["timings"], total)
     encoded = "\n".join(json.dumps(r, ensure_ascii=False) for r in records)
     assert env.questions[0].paragraph.marker not in encoded
     assert "Synthetic Evidence Study" not in encoded

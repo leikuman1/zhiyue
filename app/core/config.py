@@ -51,6 +51,7 @@ def load_config(path: Path, prompts_dir: Path = ROOT / "prompts", settings: Sett
         "EMBEDDING_DIM": settings.embedding_dim,
         "RERANK_MODEL": settings.rerank_model,
         "LLM_MODEL": settings.llm_model,
+        "REWRITE_MODEL": settings.rewrite_model,
     }
     content = yaml.safe_load(path.read_text(encoding="utf-8"))
 

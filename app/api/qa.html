@@ -56,6 +56,8 @@
           <legend>指定文档（可多选）</legend>
           <p id="scope-summary" class="muted">未选择文档时检索整个知识库。</p>
           <button id="clear-docs" type="button">清空选择 · 整库检索</button>
+          <label class="document"><input id="override-scope" type="checkbox">本轮强制使用选择的范围</label>
+          <p class="muted">新建会话时保存选择为默认范围。追问会自动解析指代；勾选上方选项可覆盖本轮范围。</p>
           <div id="documents" aria-live="polite"></div>
         </fieldset>
         <button id="new-session" type="button" disabled>创建会话</button>
@@ -123,7 +125,7 @@
     }
     function updateScope() {
       const count = documentIds().length;
-      $("scope-summary").textContent = count ? `已选择 ${count} 篇文档，本次提问仅检索这些文档。` : "未选择文档：检索整个知识库。";
+      $("scope-summary").textContent = count ? `已选择 ${count} 篇文档，新建会话或强制覆盖时使用这些文档。` : "未选择文档：检索整个知识库。";
     }
     function resetAnswer() {
       $("answer").textContent = "回答将在这里逐步显示。";
@@ -190,7 +192,7 @@
       }
       if (!documents.length) $("documents").textContent = "此知识库暂无文档，请先完成文档入库。";
       state.ready = true;
-      $("status").textContent = "可以提问；每次提问独立检索。";
+      $("status").textContent = "可以提问，也可以在同一会话中继续追问。";
     }
     async function loadKnowledgeBases() {
       state.loading = true;
@@ -237,6 +239,13 @@
       $("new-session").textContent = "新建会话";
     }
     function renderMetadata(data) {
+      if (data.scope) {
+        let hint = $("metadata").querySelector('[data-key="scope"]');
+        if (!hint) { hint = document.createElement("div"); hint.dataset.key = "scope"; $("metadata").append(hint); }
+        const names = new Map(Array.from($("documents").querySelectorAll("label"), (label) => [label.querySelector("input").value, label.querySelector("span").textContent]));
+        const ids = data.scope.document_ids || [];
+        hint.textContent = data.scope.empty ? "本轮范围交集为空，无可检索文档。" : ids.length ? `本轮已限定在：${ids.map((id) => names.get(id) || id).join("、")}` : "本轮检索整个知识库。";
+      }
       for (const [key, label] of [["request_id", "请求 ID"], ["qa_record_id", "问答记录 ID"], ["config_id", "配置 ID"]]) {
         if (data[key] == null) continue;
         let row = $("metadata").querySelector(`[data-key="${key}"]`);
@@ -281,6 +290,7 @@
       tail.textContent = data.answer.slice(offset);
       $("answer").append(tail);
       const labels = {
+        rewrite_failed: "追问改写失败，已用原问题继续检索。",
         rerank_failed: "重排失败，已使用向量召回结果。",
         invalid_citation_removed: "回答中的非法引用已移除。",
         no_citation: "回答没有合法引用。",
@@ -356,7 +366,9 @@
       let finalReceived = false, streamError = false;
       try {
         if (!state.sessionId) await createSession(ids);
-        const response = await post(`/sessions/${idPath(state.sessionId)}/messages`, { content, scope: { document_ids: ids }, stream: true }, true);
+        const payload = { content, stream: true };
+        if ($("override-scope").checked) payload.scope = { document_ids: ids };
+        const response = await post(`/sessions/${idPath(state.sessionId)}/messages`, payload, true);
         const requestId = response.headers.get("X-Request-ID");
         if (requestId) renderMetadata({ request_id: requestId });
         $("status").textContent = "正在检索并生成回答…";
