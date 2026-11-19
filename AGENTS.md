@@ -20,7 +20,7 @@
 - M2 验收：`uv run pytest tests/test_m2_acceptance.py -q`；合成 PDF 仅验证布局回归，真实论文质量待补。
 - M2 扫描件不做 OCR，存为 low_quality；已有当前版本保持可用，手填标题不覆盖。
 - 无引用文件：`uv run python -m app.ingest.cleanup` 只列出；停止 API/Worker 后加 `--delete` 清理。
-- 软删除保留已引用文件与片段；物理清理策略留至 M7 前确定，批量上传在 M7 后补充。
+- 软删除保留已引用文件、片段和批次记录；物理清理策略待定。
 - M3 最小问答界面：`/qa`；问答接口支持 JSON / SSE，`final` 替换已流出的全文以修正引用。
 - M3 验收：`uv run pytest tests/test_m3_acceptance.py -q`；10 篇 / 20 问为合成回归，真实论文人工质量验收待补。
 - M3 默认纯向量 30 / Rerank 6 / 上下文 3000，语言跟随提问；引用仅提供片段预览。
@@ -38,4 +38,6 @@
 - M7 验收：`uv run pytest tests/test_m7_*.py -q`；真实语料人工核对、10 条评分复核和正式阈值校准仍需人工完成，见 `eval/README.md`。
 - M7：报告/复核表在 `eval/reports/`；`compare` 逐题对比，`review` 校验人工结果，`calibrate` 输出新 YAML 与不可变配置快照。
 - M7：`GET /qa_records` 支持过滤分页；`GET /stats?window=24h|7d`；时间取 UUIDv7 毫秒，直接聚合历史问答。
+- M8：`POST /kbs/{kb_id}/documents:batch` 接收 `files` 和可选的 `config`；默认最多 20 个文件，multipart 请求体最多 500 MiB，两项均可用环境变量配置。
+- M8：`GET /kbs/{kb_id}/batches` 列出批次；`GET /batches/{batch_id}` 查询进度；`POST /batches/{batch_id}/retry` 重试失败任务。验收：`uv run pytest tests/test_m8_acceptance.py -q`。
 - 提交信息用中文；不将本地原始文件、模型输入或密钥写入日志。

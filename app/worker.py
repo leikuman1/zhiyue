@@ -17,8 +17,8 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from app.core.errors import ModelBadRequest, ModelRateLimited, ModelTimeout, ModelUnavailable
-from app.core.ids import new_id
-from app.core.logging import configure_logging, task_id_var
+from app.core.ids import display_id, new_id
+from app.core.logging import batch_id_var, configure_logging, task_id_var
 from app.core.settings import ROOT, Settings
 from app.ingest.pipeline import ChunkConfig, PipelineError, chunker_for, parser_for
 from app.ingest.structured import embedding_text
@@ -251,7 +251,8 @@ class Worker:
 
     @staticmethod
     def _log(task, config_id, stage, event, duration, summary=None):
-        logger.info("ingest", extra={"task_id": str(task["id"]), "config_id": config_id,
+        batch_id = display_id("bat", task["batch_id"]) if task["batch_id"] else None
+        logger.info("ingest", extra={"task_id": str(task["id"]), "config_id": config_id, "batch_id": batch_id,
                     "stage": stage, "event": event, "duration_ms": round(duration, 3),
                     "summary": summary, **{key: value for key, value in (summary or {}).items()
                         if key in {"page_count", "chunk_count", "embedding_batches", "usage", "total_duration_ms"}}})
@@ -262,6 +263,7 @@ class Worker:
         if task is None:
             return False
         context = task_id_var.set(str(task["id"]))
+        batch_context = batch_id_var.set(display_id("bat", task["batch_id"]) if task["batch_id"] else None)
         started = time.perf_counter()
         stop, lost = threading.Event(), threading.Event()
         heartbeat = threading.Thread(target=self._heartbeat, args=(task, stop, lost), daemon=True)
@@ -345,6 +347,7 @@ class Worker:
                     pass
             summary["total_duration_ms"] = (time.perf_counter() - started) * 1000
             self._log(task, config_id, "activate", "summary", summary["total_duration_ms"], summary)
+            batch_id_var.reset(batch_context)
             task_id_var.reset(context)
         return True
 

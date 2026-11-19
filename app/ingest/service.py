@@ -24,6 +24,12 @@ class IngestError(Exception):
         self.status = status
         super().__init__(code)
 
+    def detail(self):
+        message = self.code
+        if self.code == "previous_attempt_failed":
+            message = "Previous attempt failed; use POST /tasks/{task_id}/retry with the existing task ID."
+        return {"code": self.code, "message": message}
+
 
 @dataclass(frozen=True)
 class UploadLimits:
@@ -39,43 +45,63 @@ class UploadLimits:
         return result
 
 
+class StagedPDF:
+    """M1 与 M8 共用的临时文件、大小限制和增量哈希。"""
+
+    def __init__(self, root: Path, limits: UploadLimits):
+        self.limits = limits
+        self._handle = tempfile.NamedTemporaryFile(dir=root, prefix=".upload-", suffix=".tmp", delete=False)
+        self.path = Path(self._handle.name)
+        self._hash = hashlib.sha256()
+        self._size = 0
+
+    @property
+    def too_large(self):
+        return self._size > self.limits.max_bytes
+
+    def write(self, block: bytes):
+        self._size += len(block)
+        if not self.too_large:
+            self._hash.update(block)
+            self._handle.write(block)
+
+    def close(self):
+        self._handle.close()
+
+    def discard(self):
+        try:
+            self.close()
+        finally:
+            self.path.unlink(missing_ok=True)
+
+    def validate(self):
+        if self.too_large:
+            raise IngestError("file_too_large", 413)
+        with self.path.open("rb") as stream:
+            if stream.read(5) != b"%PDF-":
+                raise IngestError("not_pdf")
+        try:
+            # Stream input avoids a leaked Windows file handle on malformed PDFs.
+            with pymupdf.open(stream=self.path.read_bytes(), filetype="pdf") as pdf:
+                if pdf.is_encrypted or pdf.metadata.get("encryption"):
+                    raise IngestError("pdf_encrypted")
+                pages = len(pdf)
+                if pages > self.limits.max_pages:
+                    raise IngestError("too_many_pages")
+                if pages < 1:
+                    raise IngestError("not_pdf")
+        except (pymupdf.FileDataError, RuntimeError, ValueError):
+            raise IngestError("not_pdf") from None
+        return self._hash.hexdigest(), pages
+
+
 class LocalFileStore:
     def __init__(self, root: Path = ROOT / "data/files"):
         self.root = root.resolve()
 
-    def receive(self, source: BinaryIO, limits: UploadLimits):
-        """不信任文件名；逐块限流计算哈希。校验失败会清除临时文件。"""
+    def stage(self, limits: UploadLimits):
         self.root.mkdir(parents=True, exist_ok=True)
-        hasher, size = hashlib.sha256(), 0
-        handle = tempfile.NamedTemporaryFile(dir=self.root, prefix=".upload-", suffix=".tmp", delete=False)
-        temporary = Path(handle.name)
-        try:
-            with handle:
-                while block := source.read(64 * 1024):
-                    size += len(block)
-                    if size > limits.max_bytes:
-                        raise IngestError("file_too_large", 413)
-                    hasher.update(block)
-                    handle.write(block)
-            with temporary.open("rb") as stream:
-                if stream.read(5) != b"%PDF-":
-                    raise IngestError("not_pdf")
-            try:
-                # Stream input avoids a leaked Windows file handle on malformed PDFs.
-                with pymupdf.open(stream=temporary.read_bytes(), filetype="pdf") as pdf:
-                    if pdf.is_encrypted or pdf.metadata.get("encryption"):
-                        raise IngestError("pdf_encrypted")
-                    pages = len(pdf)
-                    if pages > limits.max_pages:
-                        raise IngestError("too_many_pages")
-                    if pages < 1:
-                        raise IngestError("not_pdf")
-            except (pymupdf.FileDataError, RuntimeError, ValueError):
-                raise IngestError("not_pdf") from None
-            return temporary, hasher.hexdigest(), pages
-        except BaseException:
-            temporary.unlink(missing_ok=True)
-            raise
+        return StagedPDF(self.root, limits)
 
     def install(self, temporary: Path, digest: str) -> Path:
         target = self.root / f"{digest}.pdf"
@@ -133,7 +159,7 @@ def document_row(conn, document_id, *, active=True):
     return row
 
 
-def enqueue(conn, kb_id, digest, path, pages, snapshot, document_id=None, title=None):
+def enqueue(conn, kb_id, digest, path, pages, snapshot, document_id=None, title=None, *, batch_id=None):
     """调用方持有 KB 锁，确保并发重复请求得到相同三元 ID。"""
     existing = conn.execute("""SELECT v.id AS version_id,v.document_id,v.status,t.id AS task_id
         FROM document_version v JOIN task t ON t.target_id=v.id
@@ -152,17 +178,22 @@ def enqueue(conn, kb_id, digest, path, pages, snapshot, document_id=None, title=
     version_id, task_id = new_id(), new_id()
     conn.execute("""INSERT INTO document_version(id,document_id,kb_id,file_path,file_hash,page_count,config_id)
         VALUES (%s,%s,%s,%s,%s,%s,%s)""", (version_id, document_id, kb_id, str(path), digest, pages, snapshot.id))
-    conn.execute("INSERT INTO task(id,target_id) VALUES (%s,%s)", (task_id, version_id))
+    conn.execute("INSERT INTO task(id,target_id,batch_id) VALUES (%s,%s,%s)", (task_id, version_id, batch_id))
     return {"document_id": document_id, "version_id": version_id, "task_id": task_id, "deduplicated": False}, 202
 
 
-def upload_document(conn, kb_id, source: BinaryIO, snapshot: ConfigSnapshot, store: LocalFileStore,
-                    limits: UploadLimits, document_id=None, title=None):
+def ingest_one(conn, kb_id, source: BinaryIO | StagedPDF, snapshot: ConfigSnapshot, store: LocalFileStore,
+               limits: UploadLimits, document_id=None, title=None, *, batch_id=None):
     # Existence precedes file validation, including for requests with a document ID.
     if not conn.execute("SELECT 1 FROM knowledge_base WHERE id=%s", (kb_id,)).fetchone():
         raise IngestError("kb_not_found", 404)
-    temporary, digest, pages = store.receive(source, limits)
+    staged = source if isinstance(source, StagedPDF) else store.stage(limits)
     try:
+        if staged is not source:
+            while not staged.too_large and (block := source.read(64 * 1024)):
+                staged.write(block)
+            staged.close()
+        digest, pages = staged.validate()
         with conn.transaction():
             lock_kb(conn, kb_id)
             if document_id is not None:
@@ -171,10 +202,10 @@ def upload_document(conn, kb_id, source: BinaryIO, snapshot: ConfigSnapshot, sto
                     raise IngestError("document_not_found", 404)
             check_model(conn, kb_id, snapshot.content["embedding"]["model"])
             # Only validated files are installed. DB failure leaves a collectible hash file.
-            path = store.install(temporary, digest)
-            return enqueue(conn, kb_id, digest, path, pages, snapshot, document_id, title)
+            path = store.install(staged.path, digest)
+            return enqueue(conn, kb_id, digest, path, pages, snapshot, document_id, title, batch_id=batch_id)
     finally:
-        temporary.unlink(missing_ok=True)
+        staged.discard()
 
 
 def reindex_document(conn, document_id, snapshot):
