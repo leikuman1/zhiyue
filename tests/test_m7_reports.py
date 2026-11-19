@@ -49,7 +49,7 @@ def test_calibration_uses_new_snapshot_and_excludes_failed_rerank():
     config = deepcopy(source['results'][0]['record']['config'])
     snapshot = ConfigSnapshot('cfg-source',config,{'answer':'prompt'})
     proposal,evidence = calibrate(source,snapshot)
-    assert .1 < proposal.content['refusal']['rerank_score_threshold'] <= .8
+    assert proposal.content['refusal']['rerank_score_threshold'] == .8
     assert evidence['selected']['balanced_error'] == 0
     assert snapshot.content['refusal']['rerank_score_threshold'] == .1
     source['results'][1]['record']['degraded'] = ['rerank_failed']
@@ -57,3 +57,22 @@ def test_calibration_uses_new_snapshot_and_excludes_failed_rerank():
         calibrate(source,snapshot)
     with pytest.raises(ValueError,match='snapshot'):
         calibrate(source,ConfigSnapshot('cfg-wrong',config,{}))
+
+
+def test_calibration_uses_highest_boundary_with_at_most_ten_percent_false_refusals():
+    source = example()
+    template = source['results'].pop(0)
+    config = template['record']['config']
+    for score in (.2, .7, .7, .72, .73, .74, .75, .76, .77, .8):
+        row = deepcopy(template)
+        row['record']['reranked'][0]['score'] = score
+        source['results'].append(row)
+    near_miss = deepcopy(source['results'][0])
+    near_miss['record']['reranked'][0]['score'] = .71
+    source['results'].append(near_miss)
+
+    _, evidence = calibrate(source, ConfigSnapshot('cfg-source', config, {}))
+    assert evidence['selected']['threshold'] == .7
+    assert evidence['selected']['false_refusal_rate'] == .1
+    assert evidence['selected']['unanswerable_refusal_rate'] == .5
+    assert evidence['before']['false_refusal_rate'] == 0

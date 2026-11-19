@@ -113,9 +113,9 @@ def score_review(run, review):
 def calibrate(run, snapshot):
     """Grid search score gate against answerability, never mutate an archived config.
 
-    Excludes rerank-disabled/failed/error records. Uses empirical score boundaries,
-    minimizes balanced gate error; ties retain more answerable questions. This is a
-    corpus-specific proposal, not a quality guarantee for another rerank model.
+    Excludes rerank-disabled/failed/error records. With a strict score < threshold
+    gate, observed scores bound the distinct decisions. Select the highest boundary
+    with a false-refusal rate at most 10%, as specified by M5.
     """
     if snapshot.id != run['config_id']:
         raise ValueError('Calibration requires the evaluated config snapshot')
@@ -126,20 +126,28 @@ def calibrate(run, snapshot):
             'rerank_failed' in record.get('degraded',[]) or
             not record['config']['retrieval']['rerank']['enabled']):
             continue
-        rows.append((float(record['reranked'][0]['score']), result['answerable']))
-    positives = sum(label for _,label in rows)
-    negatives = len(rows)-positives
+        maximum = record.get('rerank_max_score')
+        if maximum is None:  # Older reports did not persist the score gate separately.
+            maximum = max(row['score'] for row in record['reranked'])
+        rows.append((float(maximum), result['answerable']))
+    positives = sum(label for _, label in rows)
+    negatives = len(rows) - positives
     if not positives or not negatives:
         raise ValueError('Calibration requires valid answerable and unanswerable rerank scores')
-    scores = sorted({s for s,_ in rows})
-    candidates = sorted({0.0,*scores,*[(a+b)/2 for a,b in zip(scores,scores[1:])],scores[-1]+1e-9})
-    trials = []
-    for threshold in candidates:
-        false_refusal = sum(s<threshold and label for s,label in rows)/positives
-        missed_refusal = sum(s>=threshold and not label for s,label in rows)/negatives
-        trials.append({'threshold':threshold,'false_refusal_rate':false_refusal,
-                       'missed_refusal_rate':missed_refusal,'balanced_error':(false_refusal+missed_refusal)/2})
-    best = min(trials,key=lambda t:(t['balanced_error'],t['false_refusal_rate'],t['threshold']))
+
+    def rates(threshold):
+        false_refusal = sum(label and threshold is not None and score < threshold
+                            for score, label in rows) / positives
+        refusal = sum(not label and threshold is not None and score < threshold
+                      for score, label in rows) / negatives
+        return {'threshold': threshold, 'false_refusal_rate': false_refusal,
+                'unanswerable_refusal_rate': refusal, 'missed_refusal_rate': 1 - refusal,
+                'balanced_error': (false_refusal + 1 - refusal) / 2}
+
+    trials = [rates(threshold) for threshold in sorted({score for score, _ in rows})]
+    best = max((trial for trial in trials if trial['false_refusal_rate'] <= 0.10),
+               key=lambda trial: trial['threshold'])
+    before = rates(snapshot.content['refusal']['rerank_score_threshold'])
     content = deepcopy(snapshot.content)
     content['refusal']['rerank_score_threshold'] = best['threshold']
     # Same canonical representation as load_config; archive creates a new immutable config.
@@ -149,6 +157,7 @@ def calibrate(run, snapshot):
     evidence = {'source_run_id':run['id'],'source_cases_hash':run['cases_hash'],
         'rerank_model':content['retrieval']['rerank']['model'],'corpus_kind':run['summary']['corpus_kind'],
         'status':'synthetic_only' if run['summary']['corpus_kind']=='synthetic' else 'needs_validation',
-        'selected':best,'trials':trials,'eligible':len(rows),
+        'before':before,'selected':best,'trials':trials,'eligible':len(rows),
+        'eligible_answerable':positives,'eligible_unanswerable':negatives,
         'warning':'Gate-only calibration; validate the new config with a full rerun and human review.'}
     return proposal,evidence

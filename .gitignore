@@ -8,6 +8,7 @@ __pycache__/
 data/m4-review*.json
 data/m5-pytest*.xml
 data/m7-pytest*.xml
+data/eval-papers/
 data/files/*
 !data/files/.gitkeep
 *.log

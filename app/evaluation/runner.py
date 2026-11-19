@@ -120,8 +120,11 @@ def run(connect, snapshot, *, manifest_path=ROOT/'eval/corpus.json',
             with connect() as conn:
                 validate_config(conn,kb_id,snapshot)
                 qa = Question(conn,session,question,scope,snapshot,str(new_id()),clients,explicit_scope=bool(case['scope_document_ids']))
-                for _ in qa.events():
-                    pass
+                turn_started = perf_counter()
+                first_delta_ms = None
+                for event, _ in qa.events():
+                    if event == 'delta' and first_delta_ms is None:
+                        first_delta_ms = (perf_counter() - turn_started) * 1000
                 record = json_data(conn.execute('SELECT * FROM qa_record WHERE id=%s',(qa.id,)).fetchone())
         record['config'] = snapshot.content
         error = None
@@ -135,7 +138,7 @@ def run(connect, snapshot, *, manifest_path=ROOT/'eval/corpus.json',
         scores = metrics.score_case(case,record,chunks,judgment or {})
         results.append({'case_id':case['id'],'type':case['type'],'answerable':case['answerable'],
             'case':original,'qa_record_id':record['id'],'record':record,'judgment':judgment,
-            'scores':scores,'error':error or record.get('error')})
+            'scores':scores,'first_delta_ms':first_delta_ms,'error':error or record.get('error')})
     summary = metrics.aggregate(results)
     summary.update({'failed_cases':sum(bool(r['error']) for r in results),
         'judge_failed_cases':sum(r['error']=='judge_failed' for r in results),
