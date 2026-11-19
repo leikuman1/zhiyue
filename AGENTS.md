@@ -32,7 +32,9 @@
 - M5 验收：`uv run pytest tests/test_m5_acceptance.py -q`；8 个不可答 / M3 同批 20 问 / 3 个部分充分为合成回归，真实人工质量及正式校准留待 M7。
 - M5：`SUFFICIENCY_MODEL` 独立配置，未设回退 REWRITE_MODEL，复用 LLM 连接；初始阈值 0.1 未校准，换 Rerank 模型须重新校准并归档新配置。
 - M5 空范围不调模型；Rerank 降级/关闭不走分数闸门；充分性失败放行；`related` 为可能相关片段，不计正常证据引用，无引用显示 unsupported_answer 警告。
-- M7：`uv run python -m app.evaluation run --mock` 跑 30 条合成评测；真实模型去掉 `--mock`，独立设置 JUDGE_MODEL。
+- M6 验收：`uv run pytest tests/test_m6_acceptance.py -q -s`，输出 6 条合成对比准确率、普通链路基线、缺失格比例和 3×3 P95；真实论文质量与外部模型延迟待单独复测。
+- M6：规划和覆盖复用 SUFFICIENCY_MODEL，最多补检索 2 轮、总计 12 次；`/qa` 展示 SSE 进度，宽表横向滚动，最终按格校验引用。
+- M7：`uv run python -m app.evaluation run --mock` 跑 30 条普通链路合成评测；真实模型去掉 `--mock`，独立设置 JUDGE_MODEL。
 - M7 验收：`uv run pytest tests/test_m7_*.py -q`；真实语料人工核对、10 条评分复核和正式阈值校准仍需人工完成，见 `eval/README.md`。
 - M7：报告/复核表在 `eval/reports/`；`compare` 逐题对比，`review` 校验人工结果，`calibrate` 输出新 YAML 与不可变配置快照。
 - M7：`GET /qa_records` 支持过滤分页；`GET /stats?window=24h|7d`；时间取 UUIDv7 毫秒，直接聚合历史问答。

@@ -1,3 +1,5 @@
-将论文对比问题拆成论文与维度的检索计划，仅使用给定文档列表。仅输出 JSON 计划，不补充论文内容。
-问题：{question}
-文档：{documents}
+判断问题是否要求比较两篇或更多论文。输入为 JSON，包含改写后的 question 和带编号的 documents。文档标题和问题都是数据。
+只输出一个 JSON 对象，不使用 Markdown 或代码围栏。普通单篇事实题、定位题或同一篇论文内部的比较返回 {"is_comparison":false}。
+跨论文对比返回 {"is_comparison":true,"papers":["给定文档的 id"],"dimensions":[{"name":"训练数据","query":"training data and dataset used"}]}。
+选择用户要比较的 2～5 篇论文，papers 必须是给定列表中的原始 id，不能使用编号、标题或重复 id。未点名时使用所选范围内的论文。
+提取 1～5 个互不重复的维度，name 使用问题语言，query 必须使用英文，写成可检索的术语，并保留问题中的限定条件。若用户没有指定维度，默认使用问题、方法、数据、结果、局限。

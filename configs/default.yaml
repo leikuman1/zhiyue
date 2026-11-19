@@ -57,9 +57,12 @@ agent:
   enabled: true
   max_rounds: 2
   max_tool_calls: 12
+  plan_max_output_tokens: 1024
+  coverage_max_output_tokens: 4096
 prompts:
   answer: answer-v1
   rewrite: rewrite-v1
   sufficiency: sufficiency-v1
   plan: plan-v1
   coverage: coverage-v1
+  compare: compare-v1

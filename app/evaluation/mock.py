@@ -35,6 +35,10 @@ class Client:
         stage = getattr(self,'STAGE',None)
         if stage == 'rewrite':
             text = {'standalone_question':payload['question'],'referenced_document_ids':[], 'changed':False}
+        elif stage == 'plan':
+            # The M7 mock remains a baseline smoke run. Dedicated M6 doubles
+            # exercise planning, per-cell coverage and comparison generation.
+            text = {'is_comparison': False}
         elif stage == 'sufficiency':
             matches = {m[0] for m in MARKER.finditer(payload['question'])}
             ok = any(m in payload['evidence'] for m in matches) and not any(

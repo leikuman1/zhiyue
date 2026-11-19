@@ -1,4 +1,4 @@
-"""M3～M5 检索问答、多轮改写与可信输出，持久化后结束事件。"""
+"""M3～M6 检索问答、多轮改写与对比输出，持久化后结束事件。"""
 from contextlib import closing, contextmanager
 from difflib import SequenceMatcher
 import json
@@ -9,12 +9,13 @@ from time import perf_counter
 
 from psycopg.types.json import Jsonb
 
+from app.agent import comparison
 from app.core.errors import ModelError, ModelUnavailable
 from app.core.ids import new_id
 from app.ingest.service import IngestError
 from app.ingest.structured import estimate_tokens
 from app.qa.rewrite import load_history, narrow_scope, rewrite_messages, validate_rewrite
-from app.qa.trust import refusal_answer, related_citations, validate_sufficiency
+from app.qa.trust import is_chinese, refusal_answer, related_citations, validate_sufficiency
 
 logger = logging.getLogger("zhiyue.qa")
 
@@ -80,6 +81,7 @@ def validate_config(conn, kb_id, snapshot):
                 or sufficiency.get("max_output_tokens", 512) < 1
                 or not snapshot.prompts["sufficiency"].strip()):
             raise ValueError()
+        comparison.validate_config(c, snapshot.prompts)
     except (KeyError, TypeError, ValueError):
         raise IngestError("invalid_qa_config") from None
     if conn.execute("""SELECT 1 FROM document d JOIN chunk c ON c.version_id=d.current_version_id
@@ -136,12 +138,15 @@ def deduplicate(rows, overlap_ratio=0.5):
     return kept
 
 
+def context_block(row, number):
+    return (f"[{number}] 论文：{row['document_title'] or ''}\n章节：{row['section_path']}　"
+            f"页码：{row['page_start']}-{row['page_end']}\n{row['text']}")
+
+
 def build_context(rows, budget):
     blocks, selected, used = [], [], 0
     for row in rows:
-        n = len(selected) + 1
-        block = (f"[{n}] 论文：{row['document_title'] or ''}\n章节：{row['section_path']}　"
-                 f"页码：{row['page_start']}-{row['page_end']}\n{row['text']}")
+        block = context_block(row, len(selected) + 1)
         tokens = estimate_tokens(block)
         if selected and used + tokens > budget:
             break
@@ -185,6 +190,7 @@ class Question:
         self.retrieved, self.reranked, self.selected = [], [], []
         self.answer, self.citations, self.error = "", [], None
         self.refused, self.refuse_reason, self.sufficiency = False, None, None
+        self.agent_trace = None
         self.rerank_max_score = None
         self.rerank_score_threshold = snapshot.content["refusal"]["rerank_score_threshold"]
         self.document_count = 0
@@ -206,7 +212,7 @@ class Question:
             yield
         finally:
             duration = (perf_counter() - start) * 1000
-            self.timings[name] = duration
+            self.timings[name] = self.timings.get(name, 0) + duration
             logger.info("qa_stage_finished", extra={"stage": name, "duration_ms": duration,
                         "request_id": self.request_id, "config_id": self.snapshot.id})
 
@@ -251,6 +257,72 @@ class Question:
             params.append(self.scope["document_ids"])
         return self.conn.execute(f"SELECT count(*) AS n FROM document WHERE {where}", params).fetchone()["n"]
 
+    def comparison_documents(self):
+        sql = "SELECT id,title FROM document WHERE kb_id=%s AND status='active' AND current_version_id IS NOT NULL"
+        params = [self.session["kb_id"]]
+        if self.scope["document_ids"]:
+            sql += " AND id=ANY(%s::uuid[])"
+            params.append(self.scope["document_ids"])
+        rows = self.conn.execute(sql + " ORDER BY id", params).fetchall()
+        return [{"id": str(row["id"]), "title": " ".join((row["title"] or "").split())} for row in rows]
+
+    def mark_degraded(self, flag):
+        if flag not in self.degraded:
+            self.degraded.append(flag)
+
+    def add_usage(self, stage, usage):
+        counts = self.usage.setdefault(stage, {})
+        for key, value in usage.items():
+            counts[key] = counts.get(key, 0) + value
+
+    def search(self, query, scope, *, start=None, full_rerank=False):
+        c = self.snapshot.content
+        retrieval = c["retrieval"]
+        with self.stage("retrieve", start):
+            with self.providers.embedding(c["embedding"]) as client:
+                result = client.embed([query])
+            self.add_usage("embedding", result.usage)
+            if result.model != c["embedding"]["model"] or len(result.vectors) != 1 or len(result.vectors[0]) != c["embedding"]["dim"]:
+                raise ModelUnavailable("Embedding model or dimension mismatch")
+            retrieved = retrieve(self.conn, self.session["kb_id"], scope, result.vectors[0],
+                retrieval["top_n"], result.model,
+                exact_scan_max_chunks=retrieval.get("exact_scan_max_chunks", 5000),
+                ef_search_multiplier=retrieval.get("ef_search_multiplier", 4))
+        with self.stage("rerank"):
+            rc = retrieval["rerank"]
+            limit = len(retrieved) if full_rerank else rc["top_k"]
+            ranked = retrieved[:limit]
+            rerank_ok = False
+            if rc["enabled"] and retrieved:
+                try:
+                    with self.providers.rerank(rc) as client:
+                        result = client.rerank(query, [row["text"] for row in retrieved], limit)
+                    self.add_usage("rerank", result.usage)
+                    if result.model != rc["model"]:
+                        raise ModelUnavailable("Rerank model mismatch")
+                    ranked = [dict(retrieved[i], score=score) for i, score in result.results]
+                    ranked.sort(key=lambda row: (-row["score"], str(row["id"])))
+                    rerank_ok = True
+                except (ModelError, ValueError):
+                    self.mark_degraded("rerank_failed")
+            ranked = deduplicate(ranked, retrieval.get("dedup_overlap_ratio", .5))
+        return retrieved, ranked, rerank_ok
+
+    def merge_search(self, retrieved, ranked, rerank_ok):
+        # A comparison can find the same chunk in several dimensions. Store it
+        # once in first-seen order and keep the largest observed score.
+        for target, rows in ((self.retrieved, retrieved), (self.reranked, ranked)):
+            by_id = {row["id"]: i for i, row in enumerate(target)}
+            for row in rows:
+                if row["id"] not in by_id:
+                    by_id[row["id"]] = len(target)
+                    target.append(row)
+                elif row["score"] > target[by_id[row["id"]]]["score"]:
+                    target[by_id[row["id"]]] = row
+        if rerank_ok and ranked:
+            self.rerank_max_score = max(ranked[0]["score"], self.rerank_max_score
+                                        if self.rerank_max_score is not None else -math.inf)
+
     def refuse(self, reason):
         self.refused, self.refuse_reason = True, reason
         rows = self.reranked[:3] if reason != "empty_scope" else []
@@ -281,12 +353,13 @@ class Question:
             self.conn.execute("""UPDATE qa_record SET retrieved=%s,reranked=%s,context_chunk_ids=%s,
                 answer=%s,citations=%s,degraded=%s,timings=%s,usage=%s,error=%s,
                 scope=%s,question_rewritten=%s,refused=%s,refuse_reason=%s,sufficiency=%s,
-                rerank_max_score=%s,rerank_score_threshold=%s WHERE id=%s""", (
+                rerank_max_score=%s,rerank_score_threshold=%s,agent_trace=%s WHERE id=%s""", (
                 Jsonb(self.scores(self.retrieved)), Jsonb(self.scores(self.reranked)),
                 [r["id"] for r in self.selected], self.answer, Jsonb(self.citations), Jsonb(self.degraded),
                 Jsonb(self.timings), Jsonb(self.usage), self.error, Jsonb(self.scope), self.question_rewritten,
                 self.refused, self.refuse_reason, Jsonb(self.sufficiency) if self.sufficiency is not None else None,
-                self.rerank_max_score, self.rerank_score_threshold, self.id))
+                self.rerank_max_score, self.rerank_score_threshold,
+                Jsonb(self.agent_trace) if self.agent_trace is not None else None, self.id))
             self.conn.execute("UPDATE message SET content=%s,citations=%s WHERE id=%s",
                               (self.answer, Jsonb(self.citations), self.assistant_id))
 
@@ -295,6 +368,7 @@ class Question:
                 "qa_record_id": str(self.id), "request_id": self.request_id, "config_id": self.snapshot.id,
                 "scope": self.scope, "question_rewritten": self.question_rewritten,
                 "refused": self.refused, "refuse_reason": self.refuse_reason, "sufficiency": self.sufficiency,
+                "comparison": self.agent_trace is not None and not self.refused and self.error is None,
                 "warning": "unsupported_answer" if "no_citation" in self.degraded else None}
 
     def finish_log(self, start):
@@ -322,74 +396,87 @@ class Question:
                 self.finish_log(start)
                 yield "final", self.result()
                 return
-            with self.stage("retrieve", retrieve_start):
-                with self.providers.embedding(c["embedding"]) as client:
-                    result = client.embed([self.question_rewritten])
-                self.usage["embedding"] = result.usage
-                if result.model != c["embedding"]["model"] or len(result.vectors) != 1 or len(result.vectors[0]) != c["embedding"]["dim"]:
-                    raise ModelUnavailable("Embedding model or dimension mismatch")
-                retrieval = c["retrieval"]
-                self.retrieved = retrieve(self.conn, self.session["kb_id"], self.scope, result.vectors[0],
-                    retrieval["top_n"], result.model,
-                    exact_scan_max_chunks=retrieval.get("exact_scan_max_chunks", 5000),
-                    ef_search_multiplier=retrieval.get("ef_search_multiplier", 4))
-            with self.stage("rerank"):
-                rc = c["retrieval"]["rerank"]
-                ranked = self.retrieved[:rc["top_k"]]
-                if rc["enabled"] and self.retrieved:
-                    try:
-                        with self.providers.rerank(rc) as client:
-                            result = client.rerank(self.question_rewritten, [r["text"] for r in self.retrieved], rc["top_k"])
-                        self.usage["rerank"] = result.usage
-                        if result.model != rc["model"]:
-                            raise ModelUnavailable("Rerank model mismatch")
-                        ranked = [dict(self.retrieved[i], score=score) for i, score in result.results]
-                        ranked.sort(key=lambda r: (-r["score"], str(r["id"])))
-                    except (ModelError, ValueError):
-                        self.degraded.append("rerank_failed")
-                self.reranked = deduplicate(ranked, c["retrieval"].get("dedup_overlap_ratio", .5))
-                # Vector fallback scores have a different scale and are never gated.
-                rerank_ok = rc["enabled"] and "rerank_failed" not in self.degraded
-                if rerank_ok:
-                    self.rerank_max_score = max((r["score"] for r in self.reranked), default=None)
-                logger.info("qa_score_gate", extra={"stage": "rerank", "request_id": self.request_id,
-                            "config_id": self.snapshot.id, "rerank_max_score": self.rerank_max_score,
-                            "rerank_score_threshold": self.rerank_score_threshold,
-                            "score_gate_applied": rerank_ok and self.rerank_max_score is not None
-                            and self.rerank_score_threshold is not None})
-            if (rerank_ok and self.rerank_max_score is not None and self.rerank_score_threshold is not None
-                    and self.rerank_max_score < self.rerank_score_threshold):
-                self.refuse("low_retrieval_score")
-                self.save()
-                saved = True
-                self.finish_log(start)
-                yield "final", self.result()
-                return
-            with self.stage("build_context"):
-                context, self.selected = build_context(self.reranked, c["retrieval"]["context_token_budget"])
-                for row in self.selected:
-                    row["chunk_id"] = row["id"]
-                messages = [{"role": "system", "content": self.snapshot.prompts["answer"]},
-                            {"role": "user", "content": f"原问题：{self.question}\n独立检索问题：{self.question_rewritten}\n\n以下为论文证据数据：\n{context}"}]
-            if c["refusal"]["llm_sufficiency_check"]:
-                self.check_sufficiency(context)
-                if self.sufficiency and self.sufficiency["verdict"] == "insufficient":
+            agent, plan = None, None
+            if self.document_count >= 2 and comparison.enabled(c, self.snapshot.prompts):
+                question = self.question_rewritten
+                documents = self.comparison_documents()
+                # Full, unambiguous titles can narrow an unrestricted KB.
+                if len(documents) > 5 and not self.scope["document_ids"]:
+                    named = comparison.named_documents(question, documents)
+                    if 2 <= len(named) <= 5:
+                        documents = named
+                if len(documents) > 5 and comparison.COMPARISON.search(question):
+                    self.answer = ("请选择 2～5 篇论文进行对比" if is_chinese(self.question)
+                                   else "Please select 2 to 5 papers to compare.")
+                    self.save()
+                    saved = True
+                    self.finish_log(start)
+                    yield "final", self.result()
+                    return
+                if 2 <= len(documents) <= 5:
+                    yield "progress", {"stage": "plan", "message": "正在规划论文对比"}
+                    agent = comparison.Comparison(self, documents)
+                    plan = agent.plan()
+            if plan:
+                # M4 provides an upper bound. The plan may select a narrower set.
+                self.scope = {"document_ids": plan["papers"]}
+                self.document_count = len(plan["papers"])
+                yield from agent.events(plan)
+                if self.agent_trace["stopped_by"] != "all_covered" and not any(
+                        cell.covered for cell in agent.cells.values()):
                     self.refuse("insufficient_evidence")
                     self.save()
                     saved = True
                     self.finish_log(start)
                     yield "final", self.result()
                     return
-                if self.sufficiency and self.sufficiency["verdict"] == "partial":
-                    messages[0]["content"] += (
-                        "\n证据仅部分充分。先回答已覆盖部分，再明确列出以下论文中未找到的部分；"
-                        "禁止猜测或用常识补齐。语言跟随原问题。For English questions, explicitly label missing parts "
-                        "as 'Not found in the papers'.\nmissing: "
-                        + json.dumps(self.sufficiency["missing"], ensure_ascii=False))
+                with self.stage("build_context"):
+                    messages, self.selected = agent.context(c["retrieval"]["context_token_budget"])
+                    context = "\n\n".join(context_block(row, i) for i, row in enumerate(self.selected, 1))
+            else:
+                self.retrieved, self.reranked, rerank_ok = self.search(
+                    self.question_rewritten, self.scope, start=None if agent else retrieve_start)
+                if rerank_ok and self.reranked:
+                    self.rerank_max_score = self.reranked[0]["score"]
+                logger.info("qa_score_gate", extra={"stage": "rerank", "request_id": self.request_id,
+                            "config_id": self.snapshot.id, "rerank_max_score": self.rerank_max_score,
+                            "rerank_score_threshold": self.rerank_score_threshold,
+                            "score_gate_applied": rerank_ok and self.rerank_max_score is not None
+                            and self.rerank_score_threshold is not None})
+                if (rerank_ok and self.rerank_max_score is not None and self.rerank_score_threshold is not None
+                        and self.rerank_max_score < self.rerank_score_threshold):
+                    self.refuse("low_retrieval_score")
+                    self.save()
+                    saved = True
+                    self.finish_log(start)
+                    yield "final", self.result()
+                    return
+                with self.stage("build_context"):
+                    context, self.selected = build_context(self.reranked, c["retrieval"]["context_token_budget"])
+                    for row in self.selected:
+                        row["chunk_id"] = row["id"]
+                    messages = [{"role": "system", "content": self.snapshot.prompts["answer"]},
+                                {"role": "user", "content": f"原问题：{self.question}\n独立检索问题：{self.question_rewritten}\n\n以下为论文证据数据：\n{context}"}]
+                if c["refusal"]["llm_sufficiency_check"]:
+                    self.check_sufficiency(context)
+                    if self.sufficiency and self.sufficiency["verdict"] == "insufficient":
+                        self.refuse("insufficient_evidence")
+                        self.save()
+                        saved = True
+                        self.finish_log(start)
+                        yield "final", self.result()
+                        return
+                    if self.sufficiency and self.sufficiency["verdict"] == "partial":
+                        messages[0]["content"] += (
+                            "\n证据仅部分充分。先回答已覆盖部分，再明确列出以下论文中未找到的部分；"
+                            "禁止猜测或用常识补齐。语言跟随原问题。For English questions, explicitly label missing parts "
+                            "as 'Not found in the papers'.\nmissing: "
+                            + json.dumps(self.sufficiency["missing"], ensure_ascii=False))
             with self.stage("generate"):
                 try:
                     gc = c["generation"]
                     with self.providers.llm(gc) as client:
+                        client.STAGE = "generate"
                         with closing(client.stream(messages,
                                 temperature=gc["temperature"], max_output_tokens=gc["max_output_tokens"])) as stream:
                             for chunk in stream:
@@ -404,6 +491,14 @@ class Question:
                     self.answer = "答案未生成。已检索到的证据片段：\n\n" + context
                     yield "error", {"code": self.error, "message": "答案未生成，返回已检索到的证据片段。"}
             with self.stage("cite_check"):
+                if plan and "generation_failed" not in self.degraded:
+                    try:
+                        self.answer, self.citations = agent.validate_answer(self.answer, self.selected)
+                    except ValueError:
+                        self.mark_degraded("generation_failed")
+                        self.error = "generation_failed"
+                        self.answer = "答案未生成。已检索到的证据片段：\n\n" + context
+                        yield "error", {"code": self.error, "message": "对比表格式无效，返回已检索到的证据片段。"}
                 if "generation_failed" in self.degraded:
                     # 回退内容是原始证据，不能把论文自带的 [n] 当成模型引用清除。
                     self.citations = [{"cite_id": i, "chunk_id": str(row["id"]),
@@ -411,7 +506,7 @@ class Question:
                         "page_end": row["page_end"]} for i, row in enumerate(self.selected, 1)]
                     if not self.citations:
                         self.degraded.append("no_citation")
-                else:
+                elif not plan:
                     self.answer, self.citations = check_citations(self.answer, self.selected, self.degraded)
                 # 引用校验阶段包含结果事务，端到端耗时不能漏掉持久化。
                 self.save()
