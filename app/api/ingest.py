@@ -12,7 +12,7 @@ from app.core.ids import new_id
 from app.core.settings import Settings
 from app.ingest.service import (
     IngestError, LocalFileStore, UploadLimits, config_named, delete_document,
-    document_row, reindex_document, retry_task, upload_document,
+    document_row, ingest_one, reindex_document, retry_task,
 )
 
 router = APIRouter()
@@ -84,7 +84,7 @@ def get_document(document_id: UUID, conn=Depends(connection)):
 def upload(kb_id: UUID, file: UploadFile = File(), config: str | None = Form(default=None),
            title: str | None = Form(default=None, max_length=1000), conn=Depends(connection), cfg=Depends(settings), store=Depends(file_store), cap=Depends(limits)):
     get_kb(kb_id, conn)
-    result, status = upload_document(conn, kb_id, file.file, config_named(config, cfg), store, cap, title=title)
+    result, status = ingest_one(conn, kb_id, file.file, config_named(config, cfg), store, cap, title=title)
     return JSONResponse(jsonable_encoder(result), status_code=status)
 
 
@@ -92,7 +92,7 @@ def upload(kb_id: UUID, file: UploadFile = File(), config: str | None = Form(def
 def upload_version(document_id: UUID, file: UploadFile = File(), config: str | None = Form(default=None),
                    conn=Depends(connection), cfg=Depends(settings), store=Depends(file_store), cap=Depends(limits)):
     doc = document_row(conn, document_id)
-    result, status = upload_document(conn, doc["kb_id"], file.file, config_named(config, cfg),
+    result, status = ingest_one(conn, doc["kb_id"], file.file, config_named(config, cfg),
                                      store, cap, document_id)
     return JSONResponse(jsonable_encoder(result), status_code=status)
 

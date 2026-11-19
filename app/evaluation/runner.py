@@ -14,7 +14,7 @@ from psycopg.types.json import Jsonb
 
 from app.core.ids import new_id
 from app.core.settings import ROOT
-from app.ingest.service import LocalFileStore, UploadLimits, upload_document
+from app.ingest.service import LocalFileStore, UploadLimits, ingest_one
 from app.qa.service import Question, validate_config
 from app.worker import Worker
 from app.evaluation import corpus, judge, metrics
@@ -95,7 +95,7 @@ def run(connect, snapshot, *, manifest_path=ROOT/'eval/corpus.json',
     for paper in papers:
         path = Path(manifest_path).parent / paper['path']
         with path.open('rb') as stream, connect() as conn:
-            uploaded, _ = upload_document(conn,kb_id,stream,snapshot,store,UploadLimits(),title=paper['title'])
+            uploaded, _ = ingest_one(conn,kb_id,stream,snapshot,store,UploadLimits(),title=paper['title'])
         documents[paper['id']] = str(uploaded['document_id'])
         task_ids.append(uploaded['task_id'])
     worker = EvaluationWorker(connect, task_ids,

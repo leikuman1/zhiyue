@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 task_id_var: ContextVar[str | None] = ContextVar("task_id", default=None)
+batch_id_var: ContextVar[str | None] = ContextVar("batch_id", default=None)
 STAGES = frozenset("rewrite plan retrieve rerank coverage_check build_context sufficiency generate cite_check parse chunk embed write activate batch_upload http config".split())
 
 
@@ -21,8 +22,11 @@ class JsonFormatter(logging.Formatter):
             "duration_ms": getattr(record, "duration_ms", None),
             "config_id": getattr(record, "config_id", None),
         }
+        batch_id = getattr(record, "batch_id", batch_id_var.get())
+        if batch_id is not None:
+            payload["batch_id"] = batch_id
         # Only explicitly allowed aggregate fields; never serialize arbitrary extras.
-        for key in ("page_count", "chunk_count", "embedding_batches", "usage", "total_duration_ms", "changed", "scope_narrowed",
+        for key in ("total", "accepted", "deduplicated", "rejected", "page_count", "chunk_count", "embedding_batches", "usage", "total_duration_ms", "changed", "scope_narrowed",
                     "rerank_max_score", "rerank_score_threshold", "score_gate_applied"):
             if hasattr(record, key):
                 payload[key] = getattr(record, key)

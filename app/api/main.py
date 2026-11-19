@@ -56,12 +56,11 @@ def create_app():
 
     @app.exception_handler(IngestError)
     async def ingest_error(request, exc):
-        message = exc.code
-        if exc.code == "previous_attempt_failed":
-            message = "Previous attempt failed; use POST /tasks/{task_id}/retry with the existing task ID."
-        return JSONResponse({"error": {"code": exc.code, "message": message}}, status_code=exc.status)
+        return JSONResponse({"error": exc.detail()}, status_code=exc.status)
 
     app.include_router(router)
+    from app.api.batches import router as batch_router
+    app.include_router(batch_router)
     from app.api.qa import router as qa_router
     app.include_router(qa_router)
     from app.api.observability import router as observability_router
