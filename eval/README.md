@@ -13,6 +13,17 @@ uv run python -m app.evaluation run --mock
 
 `eval/papers.md` 是供 yu yu 选择的真实论文候选清单。确认并取得允许使用的本地 PDF 后，以 `--manifest <文件>`、`--cases <文件>` 指定真实样本；manifest 的路径必须处于其目录内，样本使用 `paper_00` 至 `paper_09` 的稳定别名，运行时映射本次入库 UUID。对比矩阵保留稳定标签供报告和评分识别，数据库 `eval_case.scope_document_ids` 与证据保存映射后的 UUID。`eval_case` 为当前样本投影，历史样本完整内容保存在对应 `eval_run.results[].case`。不能混用不同 cases_hash 的运行进行比较。
 
+### 真实论文验收
+
+真实样本在 `eval/real/cases.jsonl`，版本清单在 `data/m7-corpus.json`。清单校验物理 PDF 的 SHA-256。把指定版本放在 Git 忽略的 `data/eval-papers/`。两份 M2 对照只用于解析验收。30 道题均为机器拟稿，待 yu yu 人工复核。
+
+```powershell
+uv run python -m app.evaluation.corpus validate data/m7-corpus.json eval/real/cases.jsonl
+uv run python -m app.evaluation run --manifest data/m7-corpus.json --cases eval/real/cases.jsonl
+```
+
+真实运行需要事先设置独立的 `JUDGE_MODEL`。校准复跑时在同一命令加 `--config configs/m7-calibrated.yaml`。原始报告在本地 `eval/reports/`，其中的问答正文可能含论文原文。版本库只归档统计、逐题指标、短引文及检查过的复核表。
+
 逐题对比、人工复核和校准：
 
 ```powershell
