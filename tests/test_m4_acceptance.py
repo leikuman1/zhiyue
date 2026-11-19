@@ -44,6 +44,8 @@ class ConversationLLM(EvidenceLLM):
     This intentionally checks wiring and information flow, not model quality.
     """
     def complete(self, messages, **params):
+        if getattr(self, "STAGE", None) == "sufficiency":
+            return super().complete(messages, **params)
         assert len(messages) == 2
         assert [m["role"] for m in messages] == ["system", "user"]
         assert messages[0]["content"].strip()
@@ -301,6 +303,7 @@ def test_scope_precedence_and_empty_intersection_never_searches_all(conversation
         assert record["scope"] == {"document_ids": [], "empty": True}
         assert record["retrieved"] == record["reranked"] == record["context_chunk_ids"] == []
         assert result["citations"] == []
+        assert record["refused"] and record["refuse_reason"] == "empty_scope"
         assert not env.providers.rerank_calls[1:], "empty scope must not rank unrelated evidence"
     elif mode == "explicit_all":
         assert record["scope"] == {"document_ids": []}

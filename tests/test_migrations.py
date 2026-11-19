@@ -3,6 +3,9 @@ from dataclasses import replace
 import psycopg
 import pytest
 from psycopg import sql
+from psycopg.types.json import Jsonb
+
+import app.core.db as db_module
 
 from app.core.config import load_config
 from app.core.db import migrate
@@ -97,3 +100,52 @@ def test_batch_task_and_eval_fields(db):
     db.execute("INSERT INTO qa_record(id,request_id,config_id,question_raw,sufficiency) VALUES (%s,'request',%s,'test?','{\"verdict\":\"partial\"}')", (new_id(), snapshot.id))
     with pytest.raises(psycopg.IntegrityError):
         db.execute("UPDATE qa_record SET degraded='[\"unrecognized\"]'")
+
+
+def test_m5_qa_fields_and_refusal_reasons(db):
+    snapshot, *_ = seed(db)
+    qa_id = new_id()
+    db.execute("""INSERT INTO qa_record(id,request_id,config_id,question_raw)
+        VALUES (%s,'m5-fields',%s,'test?')""", (qa_id, snapshot.id))
+    assert db.execute("""SELECT sufficiency,rerank_max_score,rerank_score_threshold
+        FROM qa_record WHERE id=%s""", (qa_id,)).fetchone() == (None, None, None)
+    partial = {"verdict": "partial", "covered": ["规模"], "missing": ["清洗"], "supporting_cite_ids": [1]}
+    db.execute("""UPDATE qa_record SET sufficiency=%s,rerank_max_score=0.8,
+        rerank_score_threshold=0.1,degraded='["sufficiency_failed"]' WHERE id=%s""", (Jsonb(partial), qa_id))
+    assert db.execute("""SELECT sufficiency,rerank_max_score,rerank_score_threshold,refused
+        FROM qa_record WHERE id=%s""", (qa_id,)).fetchone() == (partial, 0.8, 0.1, False)
+    # Do not assume a provider-specific [0, 1] score scale.
+    db.execute("UPDATE qa_record SET rerank_max_score=-2.0,rerank_score_threshold=3.0 WHERE id=%s", (qa_id,))
+    for reason in ("empty_scope", "low_retrieval_score", "insufficient_evidence"):
+        db.execute("UPDATE qa_record SET refused=true,refuse_reason=%s WHERE id=%s", (reason, qa_id))
+        assert db.execute("SELECT refuse_reason FROM qa_record WHERE id=%s", (qa_id,)).fetchone() == (reason,)
+    with pytest.raises(psycopg.errors.CheckViolation):
+        db.execute("UPDATE qa_record SET refuse_reason='unrecognized' WHERE id=%s", (qa_id,))
+    db.execute("UPDATE qa_record SET refused=false,refuse_reason=NULL WHERE id=%s", (qa_id,))
+
+
+def test_m5_upgrade_preserves_historical_records(db, tmp_path, monkeypatch):
+    # Build a genuine pre-M5 schema using the unchanged, already-applied migrations.
+    migrations = tmp_path / "migrations"
+    migrations.mkdir()
+    for name in ("001_m0.sql", "002_m2.sql"):
+        (migrations / name).write_bytes((ROOT / "migrations" / name).read_bytes())
+    schema = "upgrade_" + new_id().hex
+    with db.transaction():
+        db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
+        db.execute(sql.SQL("SET LOCAL search_path TO {}, public").format(sql.Identifier(schema)))
+        monkeypatch.setattr(db_module, "ROOT", tmp_path)
+        assert migrate(db, 3) == ["001_m0.sql", "002_m2.sql"]
+        snapshot, *_ = seed(db)
+        qa_id = new_id()
+        result = {"verdict": "partial", "covered": ["legacy"], "missing": ["details"], "supporting_cite_ids": [1]}
+        db.execute("""INSERT INTO qa_record(id,request_id,config_id,question_raw,sufficiency)
+            VALUES (%s,'legacy',%s,'old question',%s)""", (qa_id, snapshot.id, Jsonb(result)))
+        monkeypatch.setattr(db_module, "ROOT", ROOT)
+        assert migrate(db, 3) == ["003_m5.sql"]
+        assert migrate(db, 3) == []
+        assert db.execute("""SELECT question_raw,sufficiency,rerank_max_score,rerank_score_threshold
+            FROM qa_record WHERE id=%s""", (qa_id,)).fetchone() == ("old question", result, None, None)
+        assert db.execute("SELECT content,prompts FROM config WHERE id=%s", (snapshot.id,)).fetchone() == (
+            snapshot.content, snapshot.prompts)
+        db.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))

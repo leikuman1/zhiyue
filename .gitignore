@@ -6,6 +6,7 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 data/m4-review*.json
+data/m5-pytest*.xml
 data/files/*
 !data/files/.gitkeep
 *.log

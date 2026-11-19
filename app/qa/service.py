@@ -1,4 +1,4 @@
-"""M3/M4 问答与多轮改写：仅依赖 provider 接口，持久化后结束事件。"""
+"""M3～M5 检索问答、多轮改写与可信输出，持久化后结束事件。"""
 from contextlib import closing, contextmanager
 from difflib import SequenceMatcher
 import json
@@ -14,6 +14,7 @@ from app.core.ids import new_id
 from app.ingest.service import IngestError
 from app.ingest.structured import estimate_tokens
 from app.qa.rewrite import load_history, narrow_scope, rewrite_messages, validate_rewrite
+from app.qa.trust import refusal_answer, related_citations, validate_sufficiency
 
 logger = logging.getLogger("zhiyue.qa")
 
@@ -63,6 +64,21 @@ def validate_config(conn, kb_id, snapshot):
         if c["history"].get("count_strategy", "cjk1-other-quarter-v1") != "cjk1-other-quarter-v1":
             raise ValueError()
         if max(40, retrieval["top_n"] * retrieval.get("ef_search_multiplier", 4)) > 1000:
+            raise ValueError()
+        refusal = c["refusal"]
+        threshold = refusal["rerank_score_threshold"]
+        # Historical snapshots used null before M5; null keeps the score gate off.
+        if threshold is not None and (type(threshold) not in (int, float) or not math.isfinite(threshold)):
+            raise ValueError()
+        if type(refusal["llm_sufficiency_check"]) is not bool:
+            raise ValueError()
+        sufficiency = c["sufficiency"]
+        if (sufficiency["provider"] != "openai-compatible" or not isinstance(sufficiency["model"], str)
+                or not sufficiency["model"].strip() or type(sufficiency["temperature"]) not in (int, float)
+                or sufficiency["temperature"] != 0
+                or type(sufficiency.get("max_output_tokens", 512)) is not int
+                or sufficiency.get("max_output_tokens", 512) < 1
+                or not snapshot.prompts["sufficiency"].strip()):
             raise ValueError()
     except (KeyError, TypeError, ValueError):
         raise IngestError("invalid_qa_config") from None
@@ -168,6 +184,10 @@ class Question:
         self.timings, self.usage, self.degraded = {}, {}, []
         self.retrieved, self.reranked, self.selected = [], [], []
         self.answer, self.citations, self.error = "", [], None
+        self.refused, self.refuse_reason, self.sufficiency = False, None, None
+        self.rerank_max_score = None
+        self.rerank_score_threshold = snapshot.content["refusal"]["rerank_score_threshold"]
+        self.document_count = 0
         with conn.transaction():
             snapshot.save(conn)
             conn.execute("INSERT INTO message(id,session_id,role,content) VALUES (%s,%s,'user',%s)",
@@ -221,6 +241,38 @@ class Question:
         self.conn.execute("UPDATE qa_record SET scope=%s,question_rewritten=%s WHERE id=%s",
                           (Jsonb(self.scope), self.question_rewritten, self.id))
 
+    def count_documents(self):
+        if self.scope.get("empty"):
+            return 0
+        where = "kb_id=%s AND status='active' AND current_version_id IS NOT NULL"
+        params = [self.session["kb_id"]]
+        if self.scope["document_ids"]:
+            where += " AND id=ANY(%s::uuid[])"
+            params.append(self.scope["document_ids"])
+        return self.conn.execute(f"SELECT count(*) AS n FROM document WHERE {where}", params).fetchone()["n"]
+
+    def refuse(self, reason):
+        self.refused, self.refuse_reason = True, reason
+        rows = self.reranked[:3] if reason != "empty_scope" else []
+        self.answer = refusal_answer(self.question, reason, self.document_count, rows)
+        self.citations = related_citations(rows)
+
+    def check_sufficiency(self, context):
+        config = self.snapshot.content["sufficiency"]
+        with self.stage("sufficiency"):
+            try:
+                messages = [{"role": "system", "content": self.snapshot.prompts["sufficiency"]},
+                            {"role": "user", "content": json.dumps({"question": self.question_rewritten,
+                             "evidence": context}, ensure_ascii=False)}]
+                with self.providers.llm(config) as client:
+                    client.STAGE = "sufficiency"
+                    result = client.complete(messages, temperature=0,
+                                             max_output_tokens=config.get("max_output_tokens", 512))
+                self.usage["sufficiency"] = result.usage
+                self.sufficiency = validate_sufficiency(result.text, len(self.selected))
+            except (ModelError, ValueError, TypeError, RecursionError):
+                self.degraded.append("sufficiency_failed")
+
     def scores(self, rows):
         return [{"chunk_id": str(r["id"]), "score": r["score"]} for r in rows]
 
@@ -228,17 +280,26 @@ class Question:
         with self.conn.transaction():
             self.conn.execute("""UPDATE qa_record SET retrieved=%s,reranked=%s,context_chunk_ids=%s,
                 answer=%s,citations=%s,degraded=%s,timings=%s,usage=%s,error=%s,
-                scope=%s,question_rewritten=%s WHERE id=%s""", (
+                scope=%s,question_rewritten=%s,refused=%s,refuse_reason=%s,sufficiency=%s,
+                rerank_max_score=%s,rerank_score_threshold=%s WHERE id=%s""", (
                 Jsonb(self.scores(self.retrieved)), Jsonb(self.scores(self.reranked)),
                 [r["id"] for r in self.selected], self.answer, Jsonb(self.citations), Jsonb(self.degraded),
-                Jsonb(self.timings), Jsonb(self.usage), self.error, Jsonb(self.scope), self.question_rewritten, self.id))
+                Jsonb(self.timings), Jsonb(self.usage), self.error, Jsonb(self.scope), self.question_rewritten,
+                self.refused, self.refuse_reason, Jsonb(self.sufficiency) if self.sufficiency is not None else None,
+                self.rerank_max_score, self.rerank_score_threshold, self.id))
             self.conn.execute("UPDATE message SET content=%s,citations=%s WHERE id=%s",
                               (self.answer, Jsonb(self.citations), self.assistant_id))
 
     def result(self):
         return {"answer": self.answer, "citations": self.citations, "degraded": self.degraded,
                 "qa_record_id": str(self.id), "request_id": self.request_id, "config_id": self.snapshot.id,
-                "scope": self.scope, "question_rewritten": self.question_rewritten}
+                "scope": self.scope, "question_rewritten": self.question_rewritten,
+                "refused": self.refused, "refuse_reason": self.refuse_reason, "sufficiency": self.sufficiency,
+                "warning": "unsupported_answer" if "no_citation" in self.degraded else None}
+
+    def finish_log(self, start):
+        logger.info("qa_finished", extra={"stage": "cite_check", "request_id": self.request_id,
+                    "config_id": self.snapshot.id, "total_duration_ms": (perf_counter() - start) * 1000})
 
     def events(self):
         start, saved = perf_counter(), False
@@ -246,9 +307,21 @@ class Question:
         try:
             # First-turn history lookup belongs to retrieval timing; no rewrite
             # stage/model call is emitted for it. Later turns time the full rewrite.
-            retrieve_start = self.rewrite()
+            retrieve_start = perf_counter()
+            self.document_count = self.count_documents()
+            if self.document_count:
+                retrieve_start = self.rewrite()
+                self.document_count = self.count_documents()
             yield "meta", {"request_id": self.request_id, "qa_record_id": str(self.id), "config_id": self.snapshot.id,
                            "scope": self.scope, "question_rewritten": self.question_rewritten}
+            if not self.document_count:
+                with self.stage("retrieve", retrieve_start):
+                    self.refuse("empty_scope")
+                self.save()
+                saved = True
+                self.finish_log(start)
+                yield "final", self.result()
+                return
             with self.stage("retrieve", retrieve_start):
                 with self.providers.embedding(c["embedding"]) as client:
                     result = client.embed([self.question_rewritten])
@@ -268,17 +341,51 @@ class Question:
                         with self.providers.rerank(rc) as client:
                             result = client.rerank(self.question_rewritten, [r["text"] for r in self.retrieved], rc["top_k"])
                         self.usage["rerank"] = result.usage
+                        if result.model != rc["model"]:
+                            raise ModelUnavailable("Rerank model mismatch")
                         ranked = [dict(self.retrieved[i], score=score) for i, score in result.results]
                         ranked.sort(key=lambda r: (-r["score"], str(r["id"])))
                     except (ModelError, ValueError):
                         self.degraded.append("rerank_failed")
                 self.reranked = deduplicate(ranked, c["retrieval"].get("dedup_overlap_ratio", .5))
+                # Vector fallback scores have a different scale and are never gated.
+                rerank_ok = rc["enabled"] and "rerank_failed" not in self.degraded
+                if rerank_ok:
+                    self.rerank_max_score = max((r["score"] for r in self.reranked), default=None)
+                logger.info("qa_score_gate", extra={"stage": "rerank", "request_id": self.request_id,
+                            "config_id": self.snapshot.id, "rerank_max_score": self.rerank_max_score,
+                            "rerank_score_threshold": self.rerank_score_threshold,
+                            "score_gate_applied": rerank_ok and self.rerank_max_score is not None
+                            and self.rerank_score_threshold is not None})
+            if (rerank_ok and self.rerank_max_score is not None and self.rerank_score_threshold is not None
+                    and self.rerank_max_score < self.rerank_score_threshold):
+                self.refuse("low_retrieval_score")
+                self.save()
+                saved = True
+                self.finish_log(start)
+                yield "final", self.result()
+                return
             with self.stage("build_context"):
                 context, self.selected = build_context(self.reranked, c["retrieval"]["context_token_budget"])
                 for row in self.selected:
                     row["chunk_id"] = row["id"]
                 messages = [{"role": "system", "content": self.snapshot.prompts["answer"]},
                             {"role": "user", "content": f"原问题：{self.question}\n独立检索问题：{self.question_rewritten}\n\n以下为论文证据数据：\n{context}"}]
+            if c["refusal"]["llm_sufficiency_check"]:
+                self.check_sufficiency(context)
+                if self.sufficiency and self.sufficiency["verdict"] == "insufficient":
+                    self.refuse("insufficient_evidence")
+                    self.save()
+                    saved = True
+                    self.finish_log(start)
+                    yield "final", self.result()
+                    return
+                if self.sufficiency and self.sufficiency["verdict"] == "partial":
+                    messages[0]["content"] += (
+                        "\n证据仅部分充分。先回答已覆盖部分，再明确列出以下论文中未找到的部分；"
+                        "禁止猜测或用常识补齐。语言跟随原问题。For English questions, explicitly label missing parts "
+                        "as 'Not found in the papers'.\nmissing: "
+                        + json.dumps(self.sufficiency["missing"], ensure_ascii=False))
             with self.stage("generate"):
                 try:
                     gc = c["generation"]
@@ -310,8 +417,7 @@ class Question:
                 self.save()
             saved = True
             self.conn.execute("UPDATE qa_record SET timings=%s WHERE id=%s", (Jsonb(self.timings), self.id))
-            logger.info("qa_finished", extra={"stage": "cite_check", "request_id": self.request_id,
-                        "config_id": self.snapshot.id, "total_duration_ms": (perf_counter() - start) * 1000})
+            self.finish_log(start)
             yield "final", self.result()
         except (ModelError, ValueError):
             self.error = "retrieval_failed"

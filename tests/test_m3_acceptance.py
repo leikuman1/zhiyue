@@ -38,7 +38,7 @@ from test_ingest_api import api  # noqa: F401 -- reuse real DB/API isolation
 from test_m2_acceptance import CHUNK_CONFIG, PARSE_CONFIG
 
 
-STAGES = ("retrieve", "rerank", "build_context", "generate", "cite_check")
+STAGES = ("retrieve", "rerank", "build_context", "sufficiency", "generate", "cite_check")
 MARKER = re.compile(r"probe(?:acl|neurips|ieee)(\d{2})p(\d{2})n\d{3}")
 
 
@@ -99,6 +99,9 @@ class EvidenceLLM(ManagedClient):
         self.model, self.owner = model, owner
 
     def complete(self, messages, **params):
+        if getattr(self, "STAGE", None) == "sufficiency":
+            return LLMResult(json.dumps({"verdict": "sufficient", "covered": ["observation"],
+                "missing": [], "supporting_cite_ids": [1]}), self.model, {"output_tokens": 9})
         question = json.loads(messages[1]["content"])["question"]
         return LLMResult(json.dumps({"standalone_question": question,
             "referenced_document_ids": [], "changed": False}), self.model, {"output_tokens": 9})
@@ -282,7 +285,7 @@ def test_acceptance_01_twenty_answers_have_legal_citations(twenty_answers):
         assert result["degraded"] == []
         assert record["question_raw"] == record["question_rewritten"] == gold.text
         assert record["config_id"] == env.snapshot.id
-        assert set(record["usage"]) == ({"embedding", "rerank", "llm"} |
+        assert set(record["usage"]) == ({"embedding", "rerank", "sufficiency", "llm"} |
                                         ({"rewrite"} if "rewrite" in record["timings"] else set()))
         assistant = next(m for m in messages if str(m["id"]) == record["message_id"])
         assert str(assistant["qa_record_id"]) == record["id"]
@@ -363,6 +366,7 @@ def test_acceptance_03_scope_deleted_old_versions_and_other_kb(knowledge, tmp_pa
     env.providers.answer_override = "No evidence supplied."
     _, record = ask(env, gold.text, session_id=deleted_session)
     assert record["retrieved"] == record["reranked"] == record["context_chunk_ids"] == []
+    assert record["refused"] and record["refuse_reason"] == "empty_scope"
     for invalid in (second["document_id"], foreign["document_id"]):
         response = env.client.post(f"/sessions/{env.session_id}/messages",
                                    json={"content": gold.text, "scope": {"document_ids": [invalid]}})
@@ -551,7 +555,7 @@ def test_generation_midstream_failure_sse_falls_back_to_persisted_evidence(knowl
         assert assistant == {"content": final["answer"], "citations": final["citations"]}
 
 
-def test_acceptance_09_request_logs_cover_five_stages_and_timings(knowledge, caplog):
+def test_acceptance_09_request_logs_cover_stages_and_timings(knowledge, caplog):
     env = knowledge
     with caplog.at_level(logging.INFO, logger="zhiyue.qa"):
         result, record = ask(env, env.questions[0].text)
