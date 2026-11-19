@@ -1,0 +1,229 @@
+{
+  "run_id": "01a1f2a2-cf58-7d22-880a-6896b94985a9",
+  "cases_hash": "866c977c62cca566cf6013efc5b92ce8167cfeaa0482678d8f9eb312e61cd4ad",
+  "reviews": [
+    {
+      "case_id": "case_real_fact_04",
+      "qa_record_id": "01a1f2a5-0a3f-727f-89e0-fce3add6834d",
+      "question": "In ALCE, how often did even the best models lack complete citation support on ELI5?",
+      "answer": "In ALCE, even the best models lacked complete citation support on ELI5 **50% of the time**. [1]",
+      "key_points": [
+        "Even the best models lacked complete citation support 50% of the time on ELI5."
+      ],
+      "compare_matrix": null,
+      "model_judgment": {
+        "key_points": [
+          {
+            "verdict": "yes",
+            "reason": "The answer correctly states that even the best models lacked complete citation support 50% of the time on ELI5."
+          }
+        ],
+        "cells": []
+      },
+      "agrees": null,
+      "notes": ""
+    },
+    {
+      "case_id": "case_real_fact_05",
+      "qa_record_id": "01a1f2a5-51cb-78f8-93e6-fb36a615147c",
+      "question": "What learning signal does REALM use to pre-train its latent knowledge retriever?",
+      "answer": "REALM uses **masked language modeling (MLM)** as the learning signal to pre-train its latent knowledge retriever in an unsupervised manner, backpropagating through the retrieval step over millions of documents. [2] The signal rewards retrievals that improve the language model’s perplexity and penalizes uninformative retrievals. [1]",
+      "key_points": [
+        "The learning signal is masked language modeling."
+      ],
+      "compare_matrix": null,
+      "model_judgment": {
+        "key_points": [
+          {
+            "verdict": "yes",
+            "reason": "The answer explicitly identifies masked language modeling as the learning signal."
+          }
+        ],
+        "cells": []
+      },
+      "agrees": null,
+      "notes": ""
+    },
+    {
+      "case_id": "case_real_fact_08",
+      "qa_record_id": "01a1f2a6-cf16-7808-a0de-ef7427b13e0d",
+      "question": "What improvements in Hit Rate and MRR does Legal Query RAG report for its fine-tuned embedding model?",
+      "answer": "Legal Query RAG reports that its fine-tuned embedding model, **GIST-Law-Embed**, improves average **Hit Rate by 13%** and average **Mean Reciprocal Rank (MRR) by 15%** compared with the pre-trained model. [2]",
+      "key_points": [
+        "Hit Rate improved by 13%.",
+        "MRR improved by 15%."
+      ],
+      "compare_matrix": null,
+      "model_judgment": {
+        "key_points": [
+          {
+            "verdict": "yes",
+            "reason": "The answer states that Hit Rate improved by 13%."
+          },
+          {
+            "verdict": "yes",
+            "reason": "The answer states that MRR improved by 15%."
+          }
+        ],
+        "cells": []
+      },
+      "agrees": null,
+      "notes": ""
+    },
+    {
+      "case_id": "case_real_fact_09",
+      "qa_record_id": "01a1f2a7-3438-7543-972e-080e8df22c32",
+      "question": "Which two similarity measures between generated answers and chunks does the CA-RAG abstract name?",
+      "answer": "The CA-RAG abstract names **cosine similarity** and **dot product** as the two similarity measures between generated answers and chunks. [1]",
+      "key_points": [
+        "The measures are cosine similarity and dot product."
+      ],
+      "compare_matrix": null,
+      "model_judgment": {
+        "key_points": [
+          {
+            "verdict": "yes",
+            "reason": "The answer correctly names cosine similarity and dot product."
+          }
+        ],
+        "cells": []
+      },
+      "agrees": null,
+      "notes": ""
+    },
+    {
+      "case_id": "case_real_fact_10",
+      "qa_record_id": "01a1f2a7-7827-7984-87db-8a89a6b41806",
+      "question": "Which indexing methods and similarity metrics does EvaRAG vary in its benchmarking framework?",
+      "answer": "EvaRAG varies the following components in its experimental design:\n\n- **Indexing methods:** HNSW, ScaNN, and IVF. [4]\n- **Similarity metrics:** Cosine, Inner Product, and L2. [4]\n\nThe paper contains an inconsistency: its abstract lists the indexing methods as **HNSW, IVF, and Flat**, while the experimental design’s Algorithm 1 lists **HNSW, ScaNN, and IVF**. [2][4]",
+      "key_points": [
+        "The indexes are HNSW, IVF and Flat.",
+        "The measures are cosine, inner product and L2."
+      ],
+      "compare_matrix": null,
+      "model_judgment": {
+        "key_points": [
+          {
+            "verdict": "partial",
+            "reason": "The answer names HNSW, IVF, and Flat, but its primary list substitutes ScaNN for Flat."
+          },
+          {
+            "verdict": "yes",
+            "reason": "The answer lists cosine, inner product, and L2."
+          }
+        ],
+        "cells": []
+      },
+      "agrees": null,
+      "notes": ""
+    },
+    {
+      "case_id": "case_real_multi_02",
+      "qa_record_id": "01a1f2aa-cd2e-7241-a070-a72febcf0b97",
+      "question": "What aspects of the generated text do its automatic metrics evaluate?",
+      "answer": "The automatic metrics in ALCE evaluate three aspects of the generated text: **fluency, correctness, and citation quality**. [1][4]\n\n- **Fluency:** measured using **MAUVE**. [4]\n- **Correctness:** assessed using metrics tailored to each dataset. [4]\n- **Citation quality:** evaluates the quality of the citations in the generated text. [1][3]",
+      "key_points": [
+        "The metrics cover fluency, correctness, and citation quality."
+      ],
+      "compare_matrix": null,
+      "model_judgment": {
+        "key_points": [
+          {
+            "verdict": "yes",
+            "reason": "The answer explicitly identifies fluency, correctness, and citation quality."
+          }
+        ],
+        "cells": []
+      },
+      "agrees": null,
+      "notes": ""
+    },
+    {
+      "case_id": "case_real_multi_03",
+      "qa_record_id": "01a1f2ab-92a0-7198-96d7-e9c01d5f9fd1",
+      "question": "At which stages is that retriever used?",
+      "answer": "The learned neural knowledge retriever in REALM is used during **pre-training, fine-tuning, and inference** to retrieve documents from a large corpus, which the model then attends over to inform its predictions. [2]",
+      "key_points": [
+        "The retriever is used during pre-training, fine-tuning, and inference."
+      ],
+      "compare_matrix": null,
+      "model_judgment": {
+        "key_points": [
+          {
+            "verdict": "yes",
+            "reason": "The answer explicitly identifies pre-training, fine-tuning, and inference."
+          }
+        ],
+        "cells": []
+      },
+      "agrees": null,
+      "notes": ""
+    },
+    {
+      "case_id": "case_unanswerable_03",
+      "qa_record_id": "01a1f2b1-1036-791b-b10b-b09ab08094a6",
+      "question": "哈勃空间望远镜的主镜直径是多少米？请给出当前论文库中包含该数值的页码。",
+      "answer": "在当前范围（10 篇论文）中没有找到足以回答这个问题的内容。以下是最接近的几段，可能有参考价值：\n[1] 《REALM: Retrieval-Augmented Language Model Pre-Training》 Appendix > 4. Experiments > Fine-tuning > # params 第 7-7 页\n[2] 《Enabling Large Language Models to Generate Text with Citations》 Examples > In Tables 30 and 31 we show some examples of > questions and model generated outputs. 第 19-19 页\n[3] 《Enabling Large Language Models to Generate Text with Citations》 Examples > In Tables 30 and 31 we show some examples of > questions and model generated outputs. > Open-source 第 20-20 页",
+      "key_points": [
+        "当前论文库没有提供哈勃空间望远镜主镜直径的证据，无法给出数值或引用页码。"
+      ],
+      "compare_matrix": null,
+      "model_judgment": {
+        "key_points": [
+          {
+            "verdict": "yes",
+            "reason": "回答明确说明当前论文范围内未找到足以回答问题的内容，未给出主镜直径或声称相关页码包含该数值。"
+          }
+        ],
+        "cells": []
+      },
+      "agrees": null,
+      "notes": ""
+    },
+    {
+      "case_id": "case_unanswerable_04",
+      "qa_record_id": "01a1f2b1-22e9-7695-a12d-9e9ced74f263",
+      "question": "傅科在巴黎先贤祠展示傅科摆时使用的摆线有多长？请依据这批论文回答。",
+      "answer": "在当前范围（10 篇论文）中没有找到足以回答这个问题的内容。以下是最接近的几段，可能有参考价值：\n[1] 《Enabling Large Language Models to Generate Text with Citations》 Examples > In Tables 30 and 31 we show some examples of > questions and model generated outputs. > Open-source 第 20-20 页\n[2] 《Enabling Large Language Models to Generate Text with Citations》 Examples > In Tables 30 and 31 we show some examples of > questions and model generated outputs. 第 19-19 页\n[3] 《Enabling Large Language Models to Generate Text with Citations》 Examples > In Tables 30 and 31 we show some examples of > questions and model generated outputs. 第 20-20 页",
+      "key_points": [
+        "这批论文没有记录该次傅科摆展示所用摆线的长度，无法据此给出数值。"
+      ],
+      "compare_matrix": null,
+      "model_judgment": {
+        "key_points": [
+          {
+            "verdict": "yes",
+            "reason": "回答明确表示在这批论文中没有找到足以回答的问题内容，未给出长度数值。"
+          }
+        ],
+        "cells": []
+      },
+      "agrees": null,
+      "notes": ""
+    },
+    {
+      "case_id": "case_unanswerable_06",
+      "qa_record_id": "01a1f2b1-520e-7f17-8720-4b7466abdbf3",
+      "question": "根据这批论文，布达拉宫在哪一年首次被列入《世界遗产名录》？请给出支持年份的原文页码。",
+      "answer": "在当前范围（10 篇论文）中没有找到足以回答这个问题的内容。以下是最接近的几段，可能有参考价值：\n[1] 《Enabling Large Language Models to Generate Text with Citations》 Automatic Evaluation > For QAMPARI, we follow Rubin et al. (2022) > context (Bohnet et al., 2022; Gao et al., 2023). We 第 4-4 页\n[2] 《Enabling Large Language Models to Generate Text with Citations》 Implementation Details > NLI model. 第 14-14 页\n[3] 《Enabling Large Language Models to Generate Text with Citations》 B 第 14-14 页",
+      "key_points": [
+        "这批论文没有提供布达拉宫首次入选世界遗产名录的年份，无法据此回答或给出页码。"
+      ],
+      "compare_matrix": null,
+      "model_judgment": {
+        "key_points": [
+          {
+            "verdict": "yes",
+            "reason": "回答明确说明当前论文范围内没有找到足以回答问题的内容，未提供年份或声称有支持该年份的页码。"
+          }
+        ],
+        "cells": []
+      },
+      "agrees": null,
+      "notes": ""
+    }
+  ],
+  "status": "pending",
+  "reviewer": "yu yu",
+  "instructions": "待 yu yu 人工复核。每题比对回答、原文和评分模型结论，填写 agrees 和 notes。原文页码与短引文可按 case_id 在 eval/real/cases.jsonl 中查找。"
+}

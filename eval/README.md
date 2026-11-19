@@ -22,7 +22,7 @@ uv run python -m app.evaluation.corpus validate data/m7-corpus.json eval/real/ca
 uv run python -m app.evaluation run --manifest data/m7-corpus.json --cases eval/real/cases.jsonl
 ```
 
-真实运行需要事先设置独立的 `JUDGE_MODEL`。校准复跑时在同一命令加 `--config configs/m7-calibrated.yaml`。原始报告在本地 `eval/reports/`，其中的问答正文可能含论文原文。版本库只归档统计、逐题指标、短引文及检查过的复核表。
+真实运行需要事先设置独立的 `JUDGE_MODEL`。校准复跑时在同一命令加 `--config configs/m7-calibrated.yaml` 或 `--config configs/m7-calibrated-v2.yaml`。两份均为实测候选配置，正式验收结果见 [M7 真实论文验收](../docs/M7-real-acceptance.md)。原始报告在本地 `eval/reports/`，其中的问答正文可能含论文原文。版本库只归档统计、逐题指标、短引文及检查过的复核表。
 
 逐题对比、人工复核和校准：
 

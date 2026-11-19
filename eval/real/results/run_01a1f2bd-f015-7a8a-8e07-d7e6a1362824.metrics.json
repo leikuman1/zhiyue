@@ -1,0 +1,1979 @@
+{
+  "id": "01a1f2bd-f015-7a8a-8e07-d7e6a1362824",
+  "config_id": "cfg_0c19664df375977e2f790c8d086e95e085ec3911b9fede8b00799b61481c95ce",
+  "git_commit": "34e828547f481de385b749fdfeb8bb9d591cd7e0",
+  "cases_hash": "866c977c62cca566cf6013efc5b92ce8167cfeaa0482678d8f9eb312e61cd4ad",
+  "started_at": "2026-11-19 07:38:16.469473+00:00",
+  "finished_at": "2026-11-19 07:49:35.416366+00:00",
+  "summary": {
+    "count": 30,
+    "refusal_rate": 0.26666666666666666,
+    "degraded_rate": 0.0,
+    "degraded_rates": {},
+    "timings": {
+      "build_context": {
+        "count": 23,
+        "p50": 1.2421999126672745,
+        "p95": 1.8420496489852667
+      },
+      "cite_check": {
+        "count": 22,
+        "p50": 6.556199863553047,
+        "p95": 12.594885192811489
+      },
+      "generate": {
+        "count": 22,
+        "p50": 6318.749200087041,
+        "p95": 12867.459284956567
+      },
+      "rerank": {
+        "count": 30,
+        "p50": 683.9159000664949,
+        "p95": 1060.1770802168173
+      },
+      "retrieve": {
+        "count": 30,
+        "p50": 310.20300020463765,
+        "p95": 567.7148851566014
+      },
+      "rewrite": {
+        "count": 4,
+        "p50": 6624.550099950284,
+        "p95": 8180.142824887298
+      },
+      "sufficiency": {
+        "count": 23,
+        "p50": 6580.831700004637,
+        "p95": 8605.196680268273
+      }
+    },
+    "usage": {
+      "BAAI/bge-m3": {
+        "total": {
+          "total_tokens": 950,
+          "prompt_tokens": 950,
+          "completion_tokens": 0
+        },
+        "per_question": {
+          "total_tokens": 31.666666666666668,
+          "prompt_tokens": 31.666666666666668,
+          "completion_tokens": 0.0
+        }
+      },
+      "BAAI/bge-reranker-v2-m3": {
+        "total": {
+          "image_tokens": 0,
+          "input_tokens": 263037,
+          "output_tokens": 0
+        },
+        "per_question": {
+          "image_tokens": 0.0,
+          "input_tokens": 8767.9,
+          "output_tokens": 0.0
+        }
+      },
+      "codex/gpt-6.1-sol": {
+        "total": {
+          "total_tokens": 310965,
+          "prompt_tokens": 306260,
+          "completion_tokens": 4705
+        },
+        "per_question": {
+          "total_tokens": 10365.5,
+          "prompt_tokens": 10208.666666666666,
+          "completion_tokens": 156.83333333333334
+        }
+      }
+    },
+    "usage_unknown_stages": [],
+    "scores": {
+      "recall_at_30": 0.875,
+      "hit_at_6": 0.5833333333333334,
+      "mrr": 0.3576388888888889,
+      "citation_accuracy": 0.3650793650793651,
+      "no_citation_rate": 0.0,
+      "refusal_rate": 0.26666666666666666,
+      "unanswerable_refusal_rate": 0.8333333333333334,
+      "answerable_false_refusal_rate": 0.125,
+      "coverage": 0.7861111111111111,
+      "cell_accuracy": 0.14583333333333334
+    },
+    "score_counts": {
+      "recall_at_30": 24,
+      "hit_at_6": 24,
+      "mrr": 24,
+      "citation_accuracy": 21,
+      "no_citation_rate": 30,
+      "refusal_rate": 30,
+      "unanswerable_refusal_rate": 6,
+      "answerable_false_refusal_rate": 24,
+      "coverage": 30,
+      "cell_accuracy": 6
+    },
+    "failed_cases": 0,
+    "judge_failed_cases": 0,
+    "duration_seconds": 678.9466401999816,
+    "within_15_minutes": true,
+    "kb_id": "01a1f2bd-f016-7cb4-a3cc-037c79ef44da",
+    "corpus_kind": "real",
+    "code_dirty": true,
+    "corpus_hashes": {
+      "paper_00": "5536c9136a510c9430a02a3424963ef7e3c2338e8e421ff51c98e7db3480d34c",
+      "paper_01": "1e5abee712c5d8552416b2fd456bcf2c37a0ba518372e64302db2b7b7bdf643f",
+      "paper_02": "045d0bf2712448fcadd850760be8eb92c2576b68643a01f52704d15e13e8456e",
+      "paper_03": "ae9868f07f0f7ffaae5346778f79b7827d9ec6b13b1e6aae4dff6b2ffc37a2e1",
+      "paper_04": "653e9bf290eabefa71d08dc0b1170486336b7d9e31d832921e8305fd78f8d416",
+      "paper_05": "a185d1be76ae1c07116f6095deb216d531a5872847bc0f5b5cbbdbb78be52f00",
+      "paper_06": "1ca8470b6d42755c2bc2c91fdcec43cd7ea9efe2a2bf082debe462d1e1aea34e",
+      "paper_07": "1adc1cb9f7fb90d85c8aa6be24b3438035658bd395e6dc754d95094e6324e2b1",
+      "paper_08": "7620e3a70dc8e4d26e7d1492d771321538a62289acefad3a212a4a7201d0909a",
+      "paper_09": "49f6e994eedf75a04470d6f4128269950f19485b4282f67ca3e0033324c328e4"
+    },
+    "human_review": {
+      "status": "pending",
+      "sample_ids": [
+        "case_real_multi_02",
+        "case_real_fact_04",
+        "case_real_fact_05",
+        "case_real_locate_01",
+        "case_compare_02",
+        "case_real_fact_12",
+        "case_real_fact_01",
+        "case_real_multi_03",
+        "case_compare_06",
+        "case_compare_01"
+      ]
+    }
+  },
+  "config": {
+    "name": "structured-ingest-v1",
+    "agent": {
+      "enabled": true,
+      "max_rounds": 2,
+      "max_tool_calls": 12
+    },
+    "chunk": {
+      "strategy": "struct-v1",
+      "tokenizer": "estimate-v1",
+      "max_tokens": 512,
+      "overlap_tokens": 64,
+      "embed_with_heading": true,
+      "min_section_tokens": 50
+    },
+    "parse": {
+      "quality": {
+        "min_total_chars": 2000,
+        "max_garbled_ratio": 0.05,
+        "max_empty_page_ratio": 0.2
+      },
+      "strategy": "pymupdf-2col-v1",
+      "include_references": false
+    },
+    "history": {
+      "max_turns": 4,
+      "token_budget": 1000,
+      "count_strategy": "cjk1-other-quarter-v1",
+      "assistant_max_tokens": 300,
+      "recent_document_turns": 4
+    },
+    "prompts": {
+      "plan": "plan-v1",
+      "answer": "answer-v1",
+      "rewrite": "rewrite-v1",
+      "coverage": "coverage-v1",
+      "sufficiency": "sufficiency-v1"
+    },
+    "refusal": {
+      "llm_sufficiency_check": true,
+      "rerank_score_threshold": 0.6676058769226074
+    },
+    "rewrite": {
+      "model": "codex/gpt-6.1-sol",
+      "provider": "openai-compatible",
+      "temperature": 0,
+      "max_output_tokens": 200
+    },
+    "embedding": {
+      "dim": 1024,
+      "model": "BAAI/bge-m3",
+      "provider": "openai-compatible"
+    },
+    "retrieval": {
+      "top_n": 30,
+      "rerank": {
+        "model": "BAAI/bge-reranker-v2-m3",
+        "top_k": 6,
+        "enabled": true,
+        "provider": "rerank-compatible"
+      },
+      "dedup_overlap_ratio": 0.5,
+      "context_token_budget": 3000,
+      "ef_search_multiplier": 4,
+      "exact_scan_max_chunks": 5000,
+      "context_count_strategy": "cjk1-other-quarter-v1"
+    },
+    "generation": {
+      "model": "codex/gpt-6.1-sol",
+      "provider": "openai-compatible",
+      "temperature": 0.2,
+      "max_output_tokens": 1024
+    },
+    "sufficiency": {
+      "model": "codex/gpt-6.1-sol",
+      "provider": "openai-compatible",
+      "temperature": 0,
+      "max_output_tokens": 512
+    }
+  },
+  "judge_config": {
+    "temperature": 0,
+    "prompt_version": "judge-v1",
+    "max_output_tokens": 3000,
+    "model": "codex/gpt-6.1-terra",
+    "hash": "e1b493d41b742343c7a760212cf3f722125f8e8448fad8653d2f44f2d55fd81f"
+  },
+  "cases": [
+    {
+      "case_id": "case_real_fact_01",
+      "type": "fact",
+      "answerable": true,
+      "qa_record_id": "01a1f2be-b145-7cc0-bbd8-3a6ed740e06b",
+      "scores": {
+        "recall_at_30": 1.0,
+        "hit_at_6": 0.0,
+        "mrr": 0.0,
+        "citation_accuracy": 0.0,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 0.0,
+        "coverage": 1.0,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": 11788.23640011251,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.9768384695053101,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 658.2809002138674,
+        "generate": 6257.59690022096,
+        "retrieve": 292.6237001083791,
+        "cite_check": 9.785700123757124,
+        "sufficiency": 5464.227399788797,
+        "build_context": 1.8495996482670307
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 6105,
+          "prompt_tokens": 6058,
+          "completion_tokens": 47
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 7928,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 20,
+          "prompt_tokens": 20,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 6446,
+          "prompt_tokens": 6396,
+          "completion_tokens": 50
+        }
+      },
+      "evidence_citations": 1,
+      "sufficiency_verdict": "sufficient"
+    },
+    {
+      "case_id": "case_real_fact_02",
+      "type": "fact",
+      "answerable": true,
+      "qa_record_id": "01a1f2be-f4d0-7fe7-b546-21ce0dd71866",
+      "scores": {
+        "recall_at_30": 1.0,
+        "hit_at_6": 0.0,
+        "mrr": 0.0,
+        "citation_accuracy": 0.0,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 0.0,
+        "coverage": 1.0,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": 12082.786399871111,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.9650647044181824,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 634.6929999999702,
+        "generate": 6222.542400006205,
+        "retrieve": 604.3452001176775,
+        "cite_check": 12.65340019017458,
+        "sufficiency": 5904.33210041374,
+        "build_context": 1.3296999968588352
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 6452,
+          "prompt_tokens": 6379,
+          "completion_tokens": 73
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 7216,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 21,
+          "prompt_tokens": 21,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 6812,
+          "prompt_tokens": 6755,
+          "completion_tokens": 57
+        }
+      },
+      "evidence_citations": 2,
+      "sufficiency_verdict": "sufficient"
+    },
+    {
+      "case_id": "case_real_fact_03",
+      "type": "fact",
+      "answerable": true,
+      "qa_record_id": "01a1f2bf-3d1b-7e8e-8dd2-47276a847795",
+      "scores": {
+        "recall_at_30": 1.0,
+        "hit_at_6": 1.0,
+        "mrr": 1.0,
+        "citation_accuracy": 0.5,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 0.0,
+        "coverage": 1.0,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": 11707.442200277,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.9881821274757385,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 692.4777003005147,
+        "generate": 5760.281000286341,
+        "retrieve": 319.24100033938885,
+        "cite_check": 6.258599925786257,
+        "sufficiency": 5740.25799985975,
+        "build_context": 1.485300250351429
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 6189,
+          "prompt_tokens": 6153,
+          "completion_tokens": 36
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 7028,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 30,
+          "prompt_tokens": 30,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 6552,
+          "prompt_tokens": 6513,
+          "completion_tokens": 39
+        }
+      },
+      "evidence_citations": 2,
+      "sufficiency_verdict": "sufficient"
+    },
+    {
+      "case_id": "case_real_fact_04",
+      "type": "fact",
+      "answerable": true,
+      "qa_record_id": "01a1f2bf-8185-7d22-8287-42cf75e59dec",
+      "scores": {
+        "recall_at_30": 0.0,
+        "hit_at_6": 0.0,
+        "mrr": 0.0,
+        "citation_accuracy": 0.0,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 0.0,
+        "coverage": 1.0,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": 10889.021900016814,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.9470911622047424,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 555.9112001210451,
+        "generate": 5444.846999831498,
+        "retrieve": 317.1837003901601,
+        "cite_check": 6.442599929869175,
+        "sufficiency": 5180.509699974209,
+        "build_context": 0.5900003015995026
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 5123,
+          "prompt_tokens": 5091,
+          "completion_tokens": 32
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 2670,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 23,
+          "prompt_tokens": 23,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 5355,
+          "prompt_tokens": 5310,
+          "completion_tokens": 45
+        }
+      },
+      "evidence_citations": 1,
+      "sufficiency_verdict": "sufficient"
+    },
+    {
+      "case_id": "case_real_fact_05",
+      "type": "fact",
+      "answerable": true,
+      "qa_record_id": "01a1f2bf-c1b0-7f61-bf3f-4ad795dddee9",
+      "scores": {
+        "recall_at_30": 1.0,
+        "hit_at_6": 1.0,
+        "mrr": 0.5,
+        "citation_accuracy": 0.5,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 0.0,
+        "coverage": 1.0,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": 13539.389199577272,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.9891317486763,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 675.3540998324752,
+        "generate": 6737.876699771732,
+        "retrieve": 309.1948004439473,
+        "cite_check": 6.23230030760169,
+        "sufficiency": 6580.831700004637,
+        "build_context": 1.2862998992204666
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 6442,
+          "prompt_tokens": 6366,
+          "completion_tokens": 76
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 8308,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 22,
+          "prompt_tokens": 22,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 6785,
+          "prompt_tokens": 6716,
+          "completion_tokens": 69
+        }
+      },
+      "evidence_citations": 2,
+      "sufficiency_verdict": "sufficient"
+    },
+    {
+      "case_id": "case_real_fact_06",
+      "type": "fact",
+      "answerable": true,
+      "qa_record_id": "01a1f2c0-0c15-7ddf-a7de-7ece1b0b92cc",
+      "scores": {
+        "recall_at_30": 1.0,
+        "hit_at_6": 1.0,
+        "mrr": 1.0,
+        "citation_accuracy": 0.3333333333333333,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 0.0,
+        "coverage": 1.0,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": 12204.785999841988,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.9773687124252319,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 833.4229001775384,
+        "generate": 7125.5804002285,
+        "retrieve": 327.97659980133176,
+        "cite_check": 7.728199940174818,
+        "sufficiency": 6170.005899854004,
+        "build_context": 1.7740996554493904
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 6605,
+          "prompt_tokens": 6494,
+          "completion_tokens": 111
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 8882,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 23,
+          "prompt_tokens": 23,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 6967,
+          "prompt_tokens": 6877,
+          "completion_tokens": 90
+        }
+      },
+      "evidence_citations": 3,
+      "sufficiency_verdict": "sufficient"
+    },
+    {
+      "case_id": "case_real_fact_07",
+      "type": "fact",
+      "answerable": true,
+      "qa_record_id": "01a1f2c0-5ede-7bd0-8b0f-bb897fdbcf27",
+      "scores": {
+        "recall_at_30": 1.0,
+        "hit_at_6": 1.0,
+        "mrr": 0.5,
+        "citation_accuracy": 0.5,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 0.0,
+        "coverage": 1.0,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": 14124.39339980483,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.9845339059829712,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 608.395999763161,
+        "generate": 6737.643899861723,
+        "retrieve": 292.12989984080195,
+        "cite_check": 6.2673999927937984,
+        "sufficiency": 8369.667400140315,
+        "build_context": 0.8497997187077999
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 6756,
+          "prompt_tokens": 6666,
+          "completion_tokens": 90
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 8707,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 27,
+          "prompt_tokens": 27,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 7169,
+          "prompt_tokens": 7099,
+          "completion_tokens": 70
+        }
+      },
+      "evidence_citations": 2,
+      "sufficiency_verdict": "sufficient"
+    },
+    {
+      "case_id": "case_real_fact_08",
+      "type": "fact",
+      "answerable": true,
+      "qa_record_id": "01a1f2c0-bb36-78eb-a811-00b32431197a",
+      "scores": {
+        "recall_at_30": 1.0,
+        "hit_at_6": 1.0,
+        "mrr": 1.0,
+        "citation_accuracy": 0.0,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 0.0,
+        "coverage": 1.0,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": 13646.276399958879,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.9969682097434998,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 822.1948002465069,
+        "generate": 6119.5526998490095,
+        "retrieve": 311.211199965328,
+        "cite_check": 13.772000093013048,
+        "sufficiency": 7355.000999756157,
+        "build_context": 1.4157001860439777
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 6534,
+          "prompt_tokens": 6473,
+          "completion_tokens": 61
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 12149,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 29,
+          "prompt_tokens": 29,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 6813,
+          "prompt_tokens": 6752,
+          "completion_tokens": 61
+        }
+      },
+      "evidence_citations": 1,
+      "sufficiency_verdict": "sufficient"
+    },
+    {
+      "case_id": "case_real_fact_09",
+      "type": "fact",
+      "answerable": true,
+      "qa_record_id": "01a1f2c1-0bc4-71f0-ae71-aa0290f01c2f",
+      "scores": {
+        "recall_at_30": 1.0,
+        "hit_at_6": 1.0,
+        "mrr": 1.0,
+        "citation_accuracy": 1.0,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 0.0,
+        "coverage": 1.0,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": 12250.107700005174,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.9919114708900452,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 787.6988998614252,
+        "generate": 5001.2862998992205,
+        "retrieve": 335.148099809885,
+        "cite_check": 5.880599841475487,
+        "sufficiency": 6714.16400000453,
+        "build_context": 1.1152997612953186
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 6543,
+          "prompt_tokens": 6509,
+          "completion_tokens": 34
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 11980,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 25,
+          "prompt_tokens": 25,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 6796,
+          "prompt_tokens": 6748,
+          "completion_tokens": 48
+        }
+      },
+      "evidence_citations": 1,
+      "sufficiency_verdict": "sufficient"
+    },
+    {
+      "case_id": "case_real_fact_10",
+      "type": "fact",
+      "answerable": true,
+      "qa_record_id": "01a1f2c1-4f1d-7093-96e3-64384022aacb",
+      "scores": {
+        "recall_at_30": 1.0,
+        "hit_at_6": 1.0,
+        "mrr": 0.5,
+        "citation_accuracy": 0.5,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 0.0,
+        "coverage": 0.75,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": 13460.059999953955,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.9943673014640808,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 1101.1591996066272,
+        "generate": 6188.878600019962,
+        "retrieve": 371.7215000651777,
+        "cite_check": 9.717300068587065,
+        "sufficiency": 7685.603399761021,
+        "build_context": 1.0220999829471111
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 6506,
+          "prompt_tokens": 6407,
+          "completion_tokens": 99
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 10584,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 23,
+          "prompt_tokens": 23,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 6746,
+          "prompt_tokens": 6657,
+          "completion_tokens": 89
+        }
+      },
+      "evidence_citations": 2,
+      "sufficiency_verdict": "sufficient"
+    },
+    {
+      "case_id": "case_real_fact_11",
+      "type": "fact",
+      "answerable": true,
+      "qa_record_id": "01a1f2c1-a274-76ed-93e6-02ae20c618f1",
+      "scores": {
+        "recall_at_30": 1.0,
+        "hit_at_6": 1.0,
+        "mrr": 0.25,
+        "citation_accuracy": 1.0,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 0.0,
+        "coverage": 1.0,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": 11979.498200118542,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.9811429977416992,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 1100.8065002970397,
+        "generate": 5445.810100063682,
+        "retrieve": 279.3125999160111,
+        "cite_check": 5.951300263404846,
+        "sufficiency": 5767.605100292712,
+        "build_context": 1.2421999126672745
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 6692,
+          "prompt_tokens": 6658,
+          "completion_tokens": 34
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 11922,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 20,
+          "prompt_tokens": 20,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 6949,
+          "prompt_tokens": 6897,
+          "completion_tokens": 52
+        }
+      },
+      "evidence_citations": 1,
+      "sufficiency_verdict": "sufficient"
+    },
+    {
+      "case_id": "case_real_fact_12",
+      "type": "fact",
+      "answerable": true,
+      "qa_record_id": "01a1f2c1-e3ef-7c90-88c4-e1b9def4854c",
+      "scores": {
+        "recall_at_30": 1.0,
+        "hit_at_6": 0.0,
+        "mrr": 0.0,
+        "citation_accuracy": 0.0,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 0.0,
+        "coverage": 0.5,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": 20190.89849991724,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.9617759585380554,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 963.2617998868227,
+        "generate": 12921.837199945003,
+        "retrieve": 318.3364998549223,
+        "cite_check": 7.4860998429358006,
+        "sufficiency": 12060.769400093704,
+        "build_context": 1.4800997450947762
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 6281,
+          "prompt_tokens": 5976,
+          "completion_tokens": 305
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 10396,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 11,
+          "prompt_tokens": 11,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 6332,
+          "prompt_tokens": 6224,
+          "completion_tokens": 108
+        }
+      },
+      "evidence_citations": 3,
+      "sufficiency_verdict": "sufficient"
+    },
+    {
+      "case_id": "case_real_locate_01",
+      "type": "locate",
+      "answerable": true,
+      "qa_record_id": "01a1f2c2-6222-7c8c-b4a9-772d1497ea87",
+      "scores": {
+        "recall_at_30": 1.0,
+        "hit_at_6": 1.0,
+        "mrr": 0.5,
+        "citation_accuracy": 1.0,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 0.0,
+        "coverage": 1.0,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": 12462.15400006622,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.9878252148628235,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 670.7407999783754,
+        "generate": 5723.867400083691,
+        "retrieve": 705.863400362432,
+        "cite_check": 7.362400181591511,
+        "sufficiency": 6143.761499784887,
+        "build_context": 1.2471000663936138
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 5958,
+          "prompt_tokens": 5910,
+          "completion_tokens": 48
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 6540,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 26,
+          "prompt_tokens": 26,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 6259,
+          "prompt_tokens": 6207,
+          "completion_tokens": 52
+        }
+      },
+      "evidence_citations": 1,
+      "sufficiency_verdict": "sufficient"
+    },
+    {
+      "case_id": "case_real_locate_02",
+      "type": "locate",
+      "answerable": true,
+      "qa_record_id": "01a1f2c2-adf5-7c87-8513-505ace599374",
+      "scores": {
+        "recall_at_30": 1.0,
+        "hit_at_6": 1.0,
+        "mrr": 0.5,
+        "citation_accuracy": 1.0,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 0.0,
+        "coverage": 1.0,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": 9539.435099810362,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.9641003012657166,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 633.9577999897301,
+        "generate": 4693.739399779588,
+        "retrieve": 303.3281001262367,
+        "cite_check": 6.042399909347296,
+        "sufficiency": 4171.381699852645,
+        "build_context": 2.4385000579059124
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 6050,
+          "prompt_tokens": 6025,
+          "completion_tokens": 25
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 7987,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 16,
+          "prompt_tokens": 16,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 6350,
+          "prompt_tokens": 6303,
+          "completion_tokens": 47
+        }
+      },
+      "evidence_citations": 1,
+      "sufficiency_verdict": "sufficient"
+    },
+    {
+      "case_id": "case_real_multi_01",
+      "type": "multi_turn",
+      "answerable": true,
+      "qa_record_id": "01a1f2c3-201c-7dd7-83ee-9f174f8c2bae",
+      "scores": {
+        "recall_at_30": 1.0,
+        "hit_at_6": 0.0,
+        "mrr": 0.0,
+        "citation_accuracy": 0.0,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 0.0,
+        "coverage": 1.0,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": 23062.33639968559,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.9685768485069275,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 720.1395002193749,
+        "rewrite": 6116.094900295138,
+        "generate": 10790.629900060594,
+        "retrieve": 271.0973001085222,
+        "cite_check": 5.489999894052744,
+        "sufficiency": 8631.36660028249,
+        "build_context": 1.7256001010537148
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 7009,
+          "prompt_tokens": 6771,
+          "completion_tokens": 238
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 8109,
+          "output_tokens": 0
+        },
+        "rewrite": {
+          "total_tokens": 4651,
+          "prompt_tokens": 4580,
+          "completion_tokens": 71
+        },
+        "embedding": {
+          "total_tokens": 36,
+          "prompt_tokens": 36,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 7283,
+          "prompt_tokens": 7182,
+          "completion_tokens": 101
+        }
+      },
+      "evidence_citations": 4,
+      "sufficiency_verdict": "sufficient"
+    },
+    {
+      "case_id": "case_real_multi_02",
+      "type": "multi_turn",
+      "answerable": true,
+      "qa_record_id": "01a1f2c3-a1a6-7478-aa9d-4ac4d2bbe571",
+      "scores": {
+        "recall_at_30": 0.0,
+        "hit_at_6": 0.0,
+        "mrr": 0.0,
+        "citation_accuracy": 0.0,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 0.0,
+        "coverage": 1.0,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": 21653.184699825943,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.9779118299484253,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 501.1469000019133,
+        "rewrite": 8364.93179993704,
+        "generate": 6814.620000310242,
+        "retrieve": 460.0296998396516,
+        "cite_check": 11.48310024291277,
+        "sufficiency": 6627.5061997585,
+        "build_context": 0.20139990374445915
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 4877,
+          "prompt_tokens": 4816,
+          "completion_tokens": 61
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 1709,
+          "output_tokens": 0
+        },
+        "rewrite": {
+          "total_tokens": 4727,
+          "prompt_tokens": 4655,
+          "completion_tokens": 72
+        },
+        "embedding": {
+          "total_tokens": 37,
+          "prompt_tokens": 37,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 5078,
+          "prompt_tokens": 5034,
+          "completion_tokens": 44
+        }
+      },
+      "evidence_citations": 2,
+      "sufficiency_verdict": "sufficient"
+    },
+    {
+      "case_id": "case_real_multi_03",
+      "type": "multi_turn",
+      "answerable": true,
+      "qa_record_id": "01a1f2c4-4ace-7fd0-9ef7-15f63eb75df7",
+      "scores": {
+        "recall_at_30": 1.0,
+        "hit_at_6": 1.0,
+        "mrr": 0.5,
+        "citation_accuracy": 1.0,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 0.0,
+        "coverage": 1.0,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": 17655.060099903494,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.815798282623291,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 1010.5189001187682,
+        "rewrite": 6013.012999668717,
+        "generate": 6056.917199864984,
+        "retrieve": 352.3085000924766,
+        "cite_check": 6.133799906820059,
+        "sufficiency": 5371.225600130856,
+        "build_context": 1.2573003768920898
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 6714,
+          "prompt_tokens": 6664,
+          "completion_tokens": 50
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 8536,
+          "output_tokens": 0
+        },
+        "rewrite": {
+          "total_tokens": 4718,
+          "prompt_tokens": 4659,
+          "completion_tokens": 59
+        },
+        "embedding": {
+          "total_tokens": 20,
+          "prompt_tokens": 20,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 7107,
+          "prompt_tokens": 7060,
+          "completion_tokens": 47
+        }
+      },
+      "evidence_citations": 1,
+      "sufficiency_verdict": "sufficient"
+    },
+    {
+      "case_id": "case_real_multi_04",
+      "type": "multi_turn",
+      "answerable": true,
+      "qa_record_id": "01a1f2c5-29b5-76d7-ae12-349ee7c269c0",
+      "scores": {
+        "recall_at_30": 1.0,
+        "hit_at_6": 1.0,
+        "mrr": 0.3333333333333333,
+        "citation_accuracy": 0.0,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 0.0,
+        "coverage": 1.0,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": 17825.85099991411,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.9998200535774231,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 845.6838000565767,
+        "rewrite": 7133.005299605429,
+        "generate": 6379.901499953121,
+        "retrieve": 260.6239002197981,
+        "cite_check": 6.085100118070841,
+        "sufficiency": 5294.088500086218,
+        "build_context": 0.88900001719594
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 6567,
+          "prompt_tokens": 6467,
+          "completion_tokens": 100
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 12656,
+          "output_tokens": 0
+        },
+        "rewrite": {
+          "total_tokens": 4803,
+          "prompt_tokens": 4727,
+          "completion_tokens": 76
+        },
+        "embedding": {
+          "total_tokens": 41,
+          "prompt_tokens": 41,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 6798,
+          "prompt_tokens": 6735,
+          "completion_tokens": 63
+        }
+      },
+      "evidence_citations": 1,
+      "sufficiency_verdict": "sufficient"
+    },
+    {
+      "case_id": "case_compare_01",
+      "type": "compare",
+      "answerable": true,
+      "qa_record_id": "01a1f2c5-8baa-795d-8a9e-f4045ec3c8e1",
+      "scores": {
+        "recall_at_30": 0.0,
+        "hit_at_6": 0.0,
+        "mrr": 0.0,
+        "citation_accuracy": null,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 1.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 1.0,
+        "coverage": 0.0,
+        "cell_accuracy": 0.0
+      },
+      "error": null,
+      "first_delta_ms": null,
+      "refused": true,
+      "refuse_reason": "low_retrieval_score",
+      "rerank_max_score": 0.6660463213920593,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 736.4551001228392,
+        "retrieve": 245.19670009613037
+      },
+      "usage": {
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 8515,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 37,
+          "prompt_tokens": 37,
+          "completion_tokens": 0
+        }
+      },
+      "evidence_citations": 0,
+      "sufficiency_verdict": null
+    },
+    {
+      "case_id": "case_compare_02",
+      "type": "compare",
+      "answerable": true,
+      "qa_record_id": "01a1f2c5-a9cd-76b8-b78c-e1efa8f09272",
+      "scores": {
+        "recall_at_30": 1.0,
+        "hit_at_6": 0.0,
+        "mrr": 0.0,
+        "citation_accuracy": null,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 1.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 1.0,
+        "coverage": 0.0,
+        "cell_accuracy": 0.0
+      },
+      "error": null,
+      "first_delta_ms": null,
+      "refused": true,
+      "refuse_reason": "low_retrieval_score",
+      "rerank_max_score": 0.4227021038532257,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 654.8844003118575,
+        "retrieve": 242.13420040905476
+      },
+      "usage": {
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 10557,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 28,
+          "prompt_tokens": 28,
+          "completion_tokens": 0
+        }
+      },
+      "evidence_citations": 0,
+      "sufficiency_verdict": null
+    },
+    {
+      "case_id": "case_compare_03",
+      "type": "compare",
+      "answerable": true,
+      "qa_record_id": "01a1f2c5-ca46-79df-83c5-f998022d7b6b",
+      "scores": {
+        "recall_at_30": 1.0,
+        "hit_at_6": 0.0,
+        "mrr": 0.0,
+        "citation_accuracy": 0.0,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 0.0,
+        "coverage": 0.25,
+        "cell_accuracy": 0.375
+      },
+      "error": null,
+      "first_delta_ms": 12627.586599905044,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.7605902552604675,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 652.6389997452497,
+        "generate": 10206.785500049591,
+        "retrieve": 296.8859001994133,
+        "cite_check": 10.482700075954199,
+        "sufficiency": 7180.2878002636135,
+        "build_context": 0.6321999244391918
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 6358,
+          "prompt_tokens": 6087,
+          "completion_tokens": 271
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 10271,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 72,
+          "prompt_tokens": 72,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 6330,
+          "prompt_tokens": 6208,
+          "completion_tokens": 122
+        }
+      },
+      "evidence_citations": 4,
+      "sufficiency_verdict": "partial"
+    },
+    {
+      "case_id": "case_compare_04",
+      "type": "compare",
+      "answerable": true,
+      "qa_record_id": "01a1f2c6-3377-7a7f-8757-8c5d950be7d8",
+      "scores": {
+        "recall_at_30": 1.0,
+        "hit_at_6": 1.0,
+        "mrr": 0.5,
+        "citation_accuracy": null,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 1.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 1.0,
+        "coverage": 0.0,
+        "cell_accuracy": 0.0
+      },
+      "error": null,
+      "first_delta_ms": null,
+      "refused": true,
+      "refuse_reason": "low_retrieval_score",
+      "rerank_max_score": 0.3705194592475891,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 635.2212997153401,
+        "retrieve": 288.03859977051616
+      },
+      "usage": {
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 9435,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 37,
+          "prompt_tokens": 37,
+          "completion_tokens": 0
+        }
+      },
+      "evidence_citations": 0,
+      "sufficiency_verdict": null
+    },
+    {
+      "case_id": "case_compare_05",
+      "type": "compare",
+      "answerable": true,
+      "qa_record_id": "01a1f2c6-555e-7077-839a-cca69b4d4fea",
+      "scores": {
+        "recall_at_30": 1.0,
+        "hit_at_6": 1.0,
+        "mrr": 0.5,
+        "citation_accuracy": 0.3333333333333333,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 0.0,
+        "coverage": 0.25,
+        "cell_accuracy": 0.25
+      },
+      "error": null,
+      "first_delta_ms": 12701.246299780905,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.9748517274856567,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 868.8789000734687,
+        "generate": 11834.278900176287,
+        "retrieve": 232.96339996159077,
+        "cite_check": 6.550099700689316,
+        "sufficiency": 7542.824300006032,
+        "build_context": 1.0212999768555164
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 6685,
+          "prompt_tokens": 6386,
+          "completion_tokens": 299
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 13947,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 73,
+          "prompt_tokens": 73,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 6622,
+          "prompt_tokens": 6460,
+          "completion_tokens": 162
+        }
+      },
+      "evidence_citations": 3,
+      "sufficiency_verdict": "partial"
+    },
+    {
+      "case_id": "case_compare_06",
+      "type": "compare",
+      "answerable": true,
+      "qa_record_id": "01a1f2c6-d044-7d2d-a375-ec78c77eb638",
+      "scores": {
+        "recall_at_30": 1.0,
+        "hit_at_6": 0.0,
+        "mrr": 0.0,
+        "citation_accuracy": 0.0,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": null,
+        "answerable_false_refusal_rate": 0.0,
+        "coverage": 0.3333333333333333,
+        "cell_accuracy": 0.25
+      },
+      "error": null,
+      "first_delta_ms": 13818.623200058937,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.9106518626213074,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 726.6501998528838,
+        "generate": 11557.757200207561,
+        "retrieve": 282.3969000019133,
+        "cite_check": 6.562300026416779,
+        "sufficiency": 8317.233999725431,
+        "build_context": 0.862599816173315
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 6940,
+          "prompt_tokens": 6584,
+          "completion_tokens": 356
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 9827,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 46,
+          "prompt_tokens": 46,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 6897,
+          "prompt_tokens": 6731,
+          "completion_tokens": 166
+        }
+      },
+      "evidence_citations": 5,
+      "sufficiency_verdict": "partial"
+    },
+    {
+      "case_id": "case_unanswerable_01",
+      "type": "unanswerable",
+      "answerable": false,
+      "qa_record_id": "01a1f2c7-4b0d-737e-94ab-b615b9f11404",
+      "scores": {
+        "recall_at_30": null,
+        "hit_at_6": null,
+        "mrr": null,
+        "citation_accuracy": null,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 1.0,
+        "unanswerable_refusal_rate": 1.0,
+        "answerable_false_refusal_rate": null,
+        "coverage": 0.5,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": null,
+      "refused": true,
+      "refuse_reason": "insufficient_evidence",
+      "rerank_max_score": 0.7308454513549805,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 552.5206001475453,
+        "retrieve": 235.81779981032014,
+        "sufficiency": 6014.164200052619,
+        "build_context": 0.4060002975165844
+      },
+      "usage": {
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 4665,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 49,
+          "prompt_tokens": 49,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 6034,
+          "prompt_tokens": 5944,
+          "completion_tokens": 90
+        }
+      },
+      "evidence_citations": 0,
+      "sufficiency_verdict": "insufficient"
+    },
+    {
+      "case_id": "case_unanswerable_02",
+      "type": "unanswerable",
+      "answerable": false,
+      "qa_record_id": "01a1f2c7-7b6b-7160-a070-c5405e8c15c9",
+      "scores": {
+        "recall_at_30": null,
+        "hit_at_6": null,
+        "mrr": null,
+        "citation_accuracy": null,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 0.0,
+        "unanswerable_refusal_rate": 0.0,
+        "answerable_false_refusal_rate": null,
+        "coverage": 1.0,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": 18580.567999742925,
+      "refused": false,
+      "refuse_reason": null,
+      "rerank_max_score": 0.7628332376480103,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 765.66920010373,
+        "generate": 14258.159799966961,
+        "retrieve": 344.16089998558164,
+        "cite_check": 9.345100261271,
+        "sufficiency": 6766.793500166386,
+        "build_context": 1.035700086504221
+      },
+      "usage": {
+        "llm": {
+          "total_tokens": 7050,
+          "prompt_tokens": 6868,
+          "completion_tokens": 182
+        },
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 13637,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 36,
+          "prompt_tokens": 36,
+          "completion_tokens": 0
+        },
+        "sufficiency": {
+          "total_tokens": 7150,
+          "prompt_tokens": 7023,
+          "completion_tokens": 127
+        }
+      },
+      "evidence_citations": 5,
+      "sufficiency_verdict": "partial"
+    },
+    {
+      "case_id": "case_unanswerable_03",
+      "type": "unanswerable",
+      "answerable": false,
+      "qa_record_id": "01a1f2c7-e6d8-7c10-945e-9a31a3ec9c61",
+      "scores": {
+        "recall_at_30": null,
+        "hit_at_6": null,
+        "mrr": null,
+        "citation_accuracy": null,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 1.0,
+        "unanswerable_refusal_rate": 1.0,
+        "answerable_false_refusal_rate": null,
+        "coverage": 1.0,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": null,
+      "refused": true,
+      "refuse_reason": "low_retrieval_score",
+      "rerank_max_score": 0.02527768164873123,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 603.9472999982536,
+        "retrieve": 354.7429000027478
+      },
+      "usage": {
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 8238,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 31,
+          "prompt_tokens": 31,
+          "completion_tokens": 0
+        }
+      },
+      "evidence_citations": 0,
+      "sufficiency_verdict": null
+    },
+    {
+      "case_id": "case_unanswerable_04",
+      "type": "unanswerable",
+      "answerable": false,
+      "qa_record_id": "01a1f2c7-fc2c-71a1-b379-d05e41634fc1",
+      "scores": {
+        "recall_at_30": null,
+        "hit_at_6": null,
+        "mrr": null,
+        "citation_accuracy": null,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 1.0,
+        "unanswerable_refusal_rate": 1.0,
+        "answerable_false_refusal_rate": null,
+        "coverage": 1.0,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": null,
+      "refused": true,
+      "refuse_reason": "low_retrieval_score",
+      "rerank_max_score": 0.0033622588962316513,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 814.2312997952104,
+        "retrieve": 282.6597997918725
+      },
+      "usage": {
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 8473,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 28,
+          "prompt_tokens": 28,
+          "completion_tokens": 0
+        }
+      },
+      "evidence_citations": 0,
+      "sufficiency_verdict": null
+    },
+    {
+      "case_id": "case_unanswerable_05",
+      "type": "unanswerable",
+      "answerable": false,
+      "qa_record_id": "01a1f2c8-138f-737d-b44e-0153f372ecec",
+      "scores": {
+        "recall_at_30": null,
+        "hit_at_6": null,
+        "mrr": null,
+        "citation_accuracy": null,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 1.0,
+        "unanswerable_refusal_rate": 1.0,
+        "answerable_false_refusal_rate": null,
+        "coverage": 1.0,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": null,
+      "refused": true,
+      "refuse_reason": "low_retrieval_score",
+      "rerank_max_score": 0.007765105459839106,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 638.2663999684155,
+        "retrieve": 333.81689991801977
+      },
+      "usage": {
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 5841,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 28,
+          "prompt_tokens": 28,
+          "completion_tokens": 0
+        }
+      },
+      "evidence_citations": 0,
+      "sufficiency_verdict": null
+    },
+    {
+      "case_id": "case_unanswerable_06",
+      "type": "unanswerable",
+      "answerable": false,
+      "qa_record_id": "01a1f2c8-3423-7b3f-96b5-3cd2047e158a",
+      "scores": {
+        "recall_at_30": null,
+        "hit_at_6": null,
+        "mrr": null,
+        "citation_accuracy": null,
+        "no_citation_rate": 0.0,
+        "refusal_rate": 1.0,
+        "unanswerable_refusal_rate": 1.0,
+        "answerable_false_refusal_rate": null,
+        "coverage": 1.0,
+        "cell_accuracy": null
+      },
+      "error": null,
+      "first_delta_ms": null,
+      "refused": true,
+      "refuse_reason": "low_retrieval_score",
+      "rerank_max_score": 0.010886291041970253,
+      "rerank_score_threshold": 0.6676058769226074,
+      "degraded": [],
+      "timings": {
+        "rerank": 550.2222999930382,
+        "retrieve": 522.9445002041757
+      },
+      "usage": {
+        "rerank": {
+          "image_tokens": 0,
+          "input_tokens": 6324,
+          "output_tokens": 0
+        },
+        "embedding": {
+          "total_tokens": 35,
+          "prompt_tokens": 35,
+          "completion_tokens": 0
+        }
+      },
+      "evidence_citations": 0,
+      "sufficiency_verdict": null
+    }
+  ],
+  "ingest": [
+    {
+      "title": "Active Retrieval Augmented Generation",
+      "pages": 24,
+      "chunks": 95,
+      "status": "ready",
+      "active": true
+    },
+    {
+      "title": "Adaptive-RAG: Learning to Adapt Retrieval-Augmented Large Language Models through Question Complexity",
+      "pages": 15,
+      "chunks": 119,
+      "status": "ready",
+      "active": true
+    },
+    {
+      "title": "Context-Aware Retrieval Augmented Generation Using Similarity Validation to Handle Context Inconsistencies in Large Language Models",
+      "pages": 16,
+      "chunks": 46,
+      "status": "ready",
+      "active": true
+    },
+    {
+      "title": "C-RAG: Certified Generation Risks for Retrieval-Augmented Language Models",
+      "pages": 38,
+      "chunks": 188,
+      "status": "ready",
+      "active": true
+    },
+    {
+      "title": "Enabling Large Language Models to Generate Text with Citations",
+      "pages": 24,
+      "chunks": 445,
+      "status": "ready",
+      "active": true
+    },
+    {
+      "title": "EvaRAG: Evaluating Advanced RAG Techniques With Indexing and Distance Metrics",
+      "pages": 24,
+      "chunks": 64,
+      "status": "ready",
+      "active": true
+    },
+    {
+      "title": "Legal Query RAG",
+      "pages": 17,
+      "chunks": 42,
+      "status": "ready",
+      "active": true
+    },
+    {
+      "title": "REALM: Retrieval-Augmented Language Model Pre-Training",
+      "pages": 10,
+      "chunks": 53,
+      "status": "ready",
+      "active": true
+    },
+    {
+      "title": "Searching for Best Practices in Retrieval-Augmented Generation",
+      "pages": 21,
+      "chunks": 67,
+      "status": "ready",
+      "active": true
+    },
+    {
+      "title": "Superposition Prompting: Improving and Accelerating Retrieval-Augmented Generation",
+      "pages": 21,
+      "chunks": 149,
+      "status": "ready",
+      "active": true
+    }
+  ],
+  "first_delta": {
+    "count": 22,
+    "p50_ms": 13080.65314986743,
+    "p95_ms": 21580.070389830507,
+    "under_3000_ms": 0
+  },
+  "refusal_reasons": {
+    "low_retrieval_score": 7,
+    "insufficient_evidence": 1
+  },
+  "m3": {
+    "eligible": 20,
+    "answers_with_evidence": 18,
+    "hit_at_6": 12,
+    "citations_checked": 31,
+    "citation_metadata_mismatches": 0,
+    "scoped_rows": 18,
+    "scope_violations": 0,
+    "failed_or_refused": [
+      "case_compare_01",
+      "case_compare_02"
+    ],
+    "stats": {
+      "24h": {
+        "http_questions": 35,
+        "http_refused": 9,
+        "http_rate": 0.2571428571428571,
+        "sql_questions": 35,
+        "sql_refused": 9,
+        "sql_rate": 0.2571428571428571
+      },
+      "7d": {
+        "http_questions": 35,
+        "http_refused": 9,
+        "http_rate": 0.2571428571428571,
+        "sql_questions": 35,
+        "sql_refused": 9,
+        "sql_rate": 0.2571428571428571
+      }
+    }
+  }
+}

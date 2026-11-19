@@ -1,0 +1,73 @@
+[
+  {
+    "case_id": "m5_partial_01",
+    "qa_record_id": "01a1f2a8-66b8-74d0-8faa-63ff9e65067f",
+    "question": "What triggers confidence-based FLARE to retrieve, and how many joules did FLARE use per generated sentence during the 2WikiMultihopQA experiment?",
+    "document_title": "Active Retrieval Augmented Generation",
+    "refused": false,
+    "refuse_reason": null,
+    "rerank_max_score": 0.843968391418457,
+    "degraded": [],
+    "sufficiency_verdict": "partial",
+    "expected_answer_marker_present": true,
+    "absence_phrase_present": true,
+    "evidence_citations": 6
+  },
+  {
+    "case_id": "m5_partial_02",
+    "qa_record_id": "01a1f2a8-66b5-7e74-b584-06788cd64e20",
+    "question": "How often did even the best models lack complete citation support on ELI5, and what is the same figure for a Sanskrit-language split of ELI5?",
+    "document_title": "Enabling Large Language Models to Generate Text with Citations",
+    "refused": false,
+    "refuse_reason": null,
+    "rerank_max_score": 0.9257950782775879,
+    "degraded": [],
+    "sufficiency_verdict": "partial",
+    "expected_answer_marker_present": true,
+    "absence_phrase_present": true,
+    "evidence_citations": 6
+  },
+  {
+    "case_id": "m5_partial_03",
+    "qa_record_id": "01a1f2a8-a989-7586-b7dd-1e9fed295b7f",
+    "question": "Which indexes does EvaRAG compare, and how many joules did each index consume when it was built on the largest dataset?",
+    "document_title": "EvaRAG: Evaluating Advanced RAG Techniques With Indexing and Distance Metrics",
+    "refused": false,
+    "refuse_reason": null,
+    "rerank_max_score": 0.8339132070541382,
+    "degraded": [],
+    "sufficiency_verdict": "partial",
+    "expected_answer_marker_present": true,
+    "absence_phrase_present": true,
+    "evidence_citations": 6,
+    "reported_all_three_indexes": false
+  },
+  {
+    "case_id": "m5_absent_extra_01",
+    "qa_record_id": "01a1f2a8-d610-73cd-8a85-79d3cd6208b3",
+    "question": "According to these ten papers, what is the instrument accession number of the first chronometer on the HMS Beagle's second voyage as documented in the Greenwich Museum?",
+    "document_title": null,
+    "refused": true,
+    "refuse_reason": "low_retrieval_score",
+    "rerank_max_score": 0.01339923869818449,
+    "degraded": [],
+    "sufficiency_verdict": null,
+    "expected_answer_marker_present": null,
+    "absence_phrase_present": null,
+    "evidence_citations": 0
+  },
+  {
+    "case_id": "m5_absent_extra_02",
+    "qa_record_id": "01a1f2a8-daa1-7992-a7c3-84ee0d170405",
+    "question": "Which maker engraved the plates for the 1725 first edition of Vivaldi’s Four Seasons, according to these ten papers?",
+    "document_title": null,
+    "refused": true,
+    "refuse_reason": "low_retrieval_score",
+    "rerank_max_score": 0.0034841212909668684,
+    "degraded": [],
+    "sufficiency_verdict": null,
+    "expected_answer_marker_present": null,
+    "absence_phrase_present": null,
+    "evidence_citations": 0
+  }
+]
