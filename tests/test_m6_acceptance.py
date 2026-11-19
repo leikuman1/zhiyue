@@ -5,10 +5,11 @@ The accuracy, baseline gain and latency are for this synthetic corpus and offlin
 provider doubles only. Real-paper quality and real-provider latency require
 separate measurement.
 """
-from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 import re
+import shutil
+import subprocess
 from time import perf_counter
 from types import SimpleNamespace
 
@@ -269,6 +270,9 @@ def test_m6_sse_progress_and_cross_paper_citation_removal(m6):
     assert "progress" in names and "delta" in names
     assert max(i for i, name in enumerate(names) if name == "progress") < names.index("delta")
     result = events[-1][1]
+    assert result["comparison"] is True
+    assert events[1] == ("progress", {"stage": "plan", "message": "正在规划论文对比"})
+    assert {data["stage"] for event, data in events if event == "progress"} == {"plan", "retrieve", "coverage_check"}
     record_response = m6.client.get(f"/qa_records/{result['qa_record_id']}")
     assert record_response.status_code == 200
     record = record_response.json()
@@ -320,6 +324,95 @@ def test_m6_stops_on_tool_budget_before_round_limit(m6):
     assert trace["tool_calls_used"] == 4 and len(trace["rounds"]) == 2
     assert not result["refused"]
     assert_cell_ownership(m6, result, record, grid(result["answer"], m6, case), trace)
+
+
+def test_m6_whole_kb_titles_select_papers_but_large_explicit_scope_requires_narrowing(m6):
+    case = m6.comparisons[0]
+    expected = [m6.documents[alias] for alias in case["scope_document_ids"]]
+    # Without a preselected scope, unambiguously name both papers by full title.
+    question = case["question"].replace("和 01", f"和 {m6.titles['paper_01']}")
+    result, record = ask(m6, question, session_id=session(m6))
+    assert result["comparison"] and result["scope"] == {"document_ids": expected}
+    assert record["agent_trace"]["plan"]["papers"] == expected
+    assert {doc["id"] for doc in m6.providers.completions[0][1]["documents"]} == set(expected)
+
+    before = len(m6.providers.completions), len(m6.providers.reranks)
+    for scope, question in [(list(m6.documents.values()), case["question"]),
+                            ([], "这些论文的方法有什么不同？")]:
+        result, record = ask(m6, question, session_id=session(m6, scope))
+        assert result["answer"] == "请选择 2～5 篇论文进行对比"
+        assert not result["comparison"] and not record["agent_trace"]
+    assert (len(m6.providers.completions), len(m6.providers.reranks)) == before
+
+
+def test_m6_plans_only_within_scope_resolved_by_rewrite(m6):
+    case = m6.comparisons[0]
+    expected = [m6.documents[alias] for alias in case["scope_document_ids"]]
+    sid = session(m6)
+    prior, _ = ask(m6, case["question"], session_id=sid, scope=expected)
+    assert prior["comparison"]
+    m6.providers.completions.clear()
+    m6.providers.rewrite_question = case["question"]
+    m6.providers.rewrite_documents = expected
+    raw = "对比刚才提到的两篇论文。"
+    result, record = ask(m6, raw, session_id=sid)
+    assert result["comparison"] and record["question_raw"] == raw
+    assert result["question_rewritten"] == case["question"]
+    assert result["scope"] == {"document_ids": expected}
+    assert [stage for stage, _ in m6.providers.completions] == ["rewrite", "plan", "coverage_check"]
+    plan_input = m6.providers.completions[1][1]
+    assert plan_input["question"] == case["question"]
+    assert {doc["id"] for doc in plan_input["documents"]} == set(expected)
+
+
+def test_m6_qa_page_renders_comparison_as_text_and_actionable_citations(api):
+    client, *_ = api
+    response = client.get("/qa")
+    assert response.status_code == 200
+    html = response.text
+    assert 'type === "progress"' in html and '$("status").textContent = data.message' in html
+    assert '.comparison-scroll { overflow-x: auto;' in html
+    assert 'cell.textContent = value' in html
+    node = shutil.which("node")
+    if node is None:
+        return  # Keep the API/static checks available without a JS runtime.
+    source = html[html.index("function renderFinal(data)"):html.index("async function readSSE")]
+    harness = r'''
+const assert = require("node:assert/strict");
+const opened = [];
+const element = tag => ({tag, children: [], attributes: {}, textContent: "",
+  append(...children) { this.children.push(...children); },
+  replaceChildren() { this.children.length = 0; },
+  setAttribute(key, value) { this.attributes[key] = value; },
+  addEventListener(key, fn) { this[key] = fn; }
+});
+const document = {createElement: element};
+const nodes = new Map();
+const $ = id => {
+  if (!nodes.has(id)) nodes.set(id, element("div"));
+  return nodes.get(id);
+};
+const showChunk = citation => opened.push(citation.chunk_id);
+const renderMetadata = () => {};
+renderFinal({comparison: true, citations: [{cite_id: 1, chunk_id: "source"}], answer:
+  "Summary. Evidence follows.\n\n| Dimension | A\\|B | <em>C</em> |\n| --- | --- | --- |\n"
+  + "| Method | Value \\\\ test [1] | Not found in the paper |"});
+const scroll = $("answer").children[1];
+assert.equal(scroll.tabIndex, 0);
+const table = scroll.children[0];
+assert.equal(table.tag, "table");
+const headers = table.children[0].children[0].children;
+assert.deepEqual(headers.map(cell => cell.textContent), ["Dimension", "A|B", "<em>C</em>"]);
+const cells = table.children[1].children[0].children;
+assert.equal(cells[0].scope, "row");
+assert.equal(cells[1].children[0].textContent, "Value \\ test ");
+cells[1].children[1].click();
+assert.deepEqual(opened, ["source"]);
+assert.equal(cells[2].children[0].textContent, "Not found in the paper");
+'''
+    executed = subprocess.run([node, "-e", source + "\n" + harness],
+                              capture_output=True, text=True, timeout=10, encoding="utf-8")
+    assert executed.returncode == 0, executed.stdout + executed.stderr
 
 
 def test_m6_three_by_three_comparison_end_to_end_p95(m6):

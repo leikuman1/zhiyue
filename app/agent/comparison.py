@@ -10,7 +10,10 @@ from app.qa.rewrite import truncate_tokens
 from app.qa.trust import is_chinese
 
 
-COMPARISON = re.compile(r"比较|对比|异同|差异|有何不同|有何区别|区别|\b(?:compar(?:e|ing|ison)|contrast|versus|vs\.?|differences?)\b", re.I)
+COMPARISON = re.compile(
+    r"比较|对比|异同|差异|有(?:何|什么|哪些)不同|区别|"
+    r"\b(?:compar(?:e|ing|ison)|contrast|versus|vs|differ(?:s|ences?)?)\b", re.I,
+)
 CITATION = re.compile(r"\[([0-9]+)\]")
 TABLE_SPLIT = re.compile(r"\\[\\|]|\|")
 
@@ -117,7 +120,7 @@ class Cell:
         self.eligible = bool(self.evidence) and (not rerank_ok or threshold is None
                                                or self.evidence[0]["score"] >= threshold)
 
-    def next_query(self, suggestion, original, dimension):
+    def next_query(self, suggestion, original):
         if suggestion and suggestion.casefold() not in self.searched:
             self.query = suggestion
             return
@@ -196,7 +199,7 @@ class Comparison:
             cell.covered = cell.eligible and covered
             self.trace["coverage"][paper][dimension] = "covered" if cell.covered else "not_covered"
             if not cell.covered:
-                cell.next_query(suggestion, self.dimensions[dimension], dimension)
+                cell.next_query(suggestion, self.dimensions[dimension])
 
     def events(self, plan):
         self.papers = plan["papers"]

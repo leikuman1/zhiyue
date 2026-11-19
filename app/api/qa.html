@@ -31,6 +31,10 @@
     .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .answer, .chunk-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.85; }
     .answer { min-height: 100px; }
+    .comparison-scroll { overflow-x: auto; margin-top: 16px; }
+    .comparison-table { border-collapse: collapse; width: 100%; white-space: normal; }
+    .comparison-table th, .comparison-table td { min-width: 9rem; padding: 8px; border: 1px solid #dce2eb; text-align: left; vertical-align: top; }
+    .comparison-table th { background: #f4f6f9; }
     .citation { padding: 0 4px; margin: 0 2px; line-height: 1.5; font-size: inherit; vertical-align: baseline; }
     .notice { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 6px; padding: 12px; font-size: 14px; line-height: 1.6; }
     .error { background: #fff1f0; color: #9b2525; border: 1px solid #efc1bd; margin: 12px 0; }
@@ -265,48 +269,102 @@
         if (Number.isSafeInteger(id) && id > 0 && typeof citation.chunk_id === "string" && citation.chunk_id) citations.set(id, citation);
       }
       // 以服务端校验后的全文替换流式草稿，仅为合法引用创建按钮。
-      $("answer").replaceChildren();
-      let offset = 0;
-      for (const match of data.answer.matchAll(/\[(\d+)\]/g)) {
-        const text = document.createElement("span");
-        text.textContent = data.answer.slice(offset, match.index);
-        $("answer").append(text);
-        const fallback = Array.isArray(data.degraded) && data.degraded.includes("generation_failed");
-        const blockHeading = data.answer.slice(match.index).startsWith(`${match[0]} 论文：`)
-          && (match.index === 0 || data.answer.slice(0, match.index).endsWith("\n\n"));
-        const candidate = citations.get(Number(match[1]));
-        // 拒答仅绑定每行开头的 related 编号，标题/章节自带的 [n] 是元数据。
-        const relatedHeading = match.index === 0 || data.answer[match.index - 1] === "\n";
-        const citation = (!fallback || blockHeading) && (candidate?.role !== "related" || relatedHeading) ? candidate : undefined;
-        const marker = document.createElement(citation ? "button" : "span");
-        marker.textContent = match[0];
-        if (citation) {
-          marker.type = "button";
-          marker.className = "citation";
-          marker.setAttribute("aria-label", `${citation.role === "related" ? "查看可能相关片段" : "查看引用"} ${citation.cite_id} 的原文`);
-          marker.addEventListener("click", () => showChunk(citation));
+      const answer = $("answer");
+      answer.replaceChildren();
+      const degraded = Array.isArray(data.degraded) ? data.degraded : [];
+      const fallback = degraded.includes("generation_failed");
+      function appendCitations(parent, value) {
+        function appendText(text) {
+          const node = document.createElement("span");
+          node.textContent = text;
+          parent.append(node);
         }
-        $("answer").append(marker);
-        offset = match.index + match[0].length;
+        let offset = 0;
+        for (const match of value.matchAll(/\[(\d+)\]/g)) {
+          appendText(value.slice(offset, match.index));
+          const atStart = match.index === 0;
+          const blockHeading = value.slice(match.index).startsWith(`${match[0]} 论文：`)
+            && (atStart || value.slice(0, match.index).endsWith("\n\n"));
+          const candidate = citations.get(Number(match[1]));
+          // 拒答仅绑定每行开头的 related 编号。
+          const relatedHeading = atStart || value[match.index - 1] === "\n";
+          const citation = (!fallback || blockHeading) && (candidate?.role !== "related" || relatedHeading) ? candidate : undefined;
+          const marker = document.createElement(citation ? "button" : "span");
+          marker.textContent = match[0];
+          if (citation) {
+            marker.type = "button";
+            marker.className = "citation";
+            marker.setAttribute("aria-label", `${citation.role === "related" ? "查看可能相关片段" : "查看引用"} ${citation.cite_id} 的原文`);
+            marker.addEventListener("click", () => showChunk(citation));
+          }
+          parent.append(marker);
+          offset = match.index + match[0].length;
+        }
+        appendText(value.slice(offset));
       }
-      const tail = document.createElement("span");
-      tail.textContent = data.answer.slice(offset);
-      $("answer").append(tail);
+      if (!data.comparison || fallback || !renderComparisonTable(answer, data.answer, appendCitations)) {
+        appendCitations(answer, data.answer);
+      }
       const labels = {
         rewrite_failed: "追问改写失败，已用原问题继续检索。",
         rerank_failed: "重排失败，已使用向量召回结果。",
-        sufficiency_failed: "证据充分性判断失败，已继续生成，请结合原文核对。",
+        sufficiency_failed: "部分证据的充分性未能确认，请结合原文核对。",
+        plan_failed: "对比规划失败，已改用普通问答。",
+        cross_paper_citation_removed: "对比表中引用其他论文的编号已移除。",
         invalid_citation_removed: "回答中的非法引用已移除。",
         no_citation: "回答没有合法引用。",
         generation_failed: "答案未生成，以下内容为检索到的证据片段。"
       };
-      const degraded = Array.isArray(data.degraded) ? data.degraded : [];
       const notices = degraded.map((code) => labels[code] || `降级提示：${code}`);
       if (data.warning === "unsupported_answer") notices.push("此回答未能关联到原文，请谨慎参考");
       if (data.citations.some((citation) => citation.role === "related")) notices.push("可能相关片段仅供参考，不作为回答证据。");
       $("degraded").textContent = notices.join("\n");
       $("degraded").hidden = notices.length === 0;
       renderMetadata(data);
+    }
+    function renderComparisonTable(parent, answer, appendCitations) {
+      const lines = answer.split("\n");
+      const start = lines.findIndex(line => line.startsWith("|"));
+      if (start < 1) return false;
+      const grid = lines.slice(start).map(line => {
+        if (!line.startsWith("|") || !line.endsWith("|")) return [];
+        const cells = [];
+        let cell = "";
+        for (const token of line.slice(1).match(/\\[\\|]|[^]/g)) {
+          if (token === "|") { cells.push(cell.trim()); cell = ""; }
+          else cell += token.length === 2 ? token[1] : token;
+        }
+        return cells;
+      });
+      const [headers, separator, ...rows] = grid;
+      if (!rows.length || headers.length < 3 || !grid.every(row => row.length === headers.length)
+          || !separator.every(cell => /^---$/.test(cell))) return false;
+      const summary = document.createElement("div");
+      appendCitations(summary, lines.slice(0, start).join("\n").trim());
+      const scroll = document.createElement("div");
+      scroll.className = "comparison-scroll";
+      scroll.tabIndex = 0;
+      scroll.setAttribute("aria-label", "论文对比表，可横向滚动");
+      const table = document.createElement("table");
+      table.className = "comparison-table";
+      function appendRow(section, values, header) {
+        const row = document.createElement("tr");
+        values.forEach((value, i) => {
+          const label = header || i === 0;
+          const cell = document.createElement(label ? "th" : "td");
+          if (label) { cell.scope = header ? "col" : "row"; cell.textContent = value; }
+          else appendCitations(cell, value);
+          row.append(cell);
+        });
+        section.append(row);
+      }
+      const head = document.createElement("thead"), body = document.createElement("tbody");
+      appendRow(head, headers, true);
+      rows.forEach(row => appendRow(body, row, false));
+      table.append(head, body);
+      scroll.append(table);
+      parent.append(summary, scroll);
+      return true;
     }
     // 按行解析 SSE，保留跨网络分块的 UTF-8、换行和多行 data。
     async function readSSE(response, onEvent) {
@@ -381,6 +439,7 @@
         $("status").textContent = "正在检索并生成回答…";
         await readSSE(response, (type, data) => {
           if (type === "meta") renderMetadata(data);
+          if (type === "progress" && typeof data.message === "string") $("status").textContent = data.message;
           if (type === "delta") {
             if (typeof data.text !== "string") throw new Error("回答增量响应格式不正确。");
             $("answer").textContent += data.text;

@@ -166,7 +166,11 @@ class Language(Client):
         stage = getattr(self, "STAGE", None)
         payload = json.loads(messages[-1]["content"])
         self.owner.completions.append((stage, payload))
-        if stage == "plan":
+        if stage == "rewrite":
+            output = {"standalone_question": self.owner.rewrite_question or payload["question"],
+                      "referenced_document_ids": self.owner.rewrite_documents,
+                      "changed": self.owner.rewrite_question is not None}
+        elif stage == "plan":
             assert set(payload) == {"question", "documents"}
             assert all(set(doc) == {"id", "title", "number"} for doc in payload["documents"])
             if self.owner.bad_plan:
@@ -268,7 +272,8 @@ class Language(Client):
 class Providers:
     def __init__(self):
         self.bad_plan = self.insert_cross_cite = self.rerank_fails = self.orthogonal_queries = False
-        self.foreign_cite = None
+        self.foreign_cite = self.rewrite_question = None
+        self.rewrite_documents = []
         self.relevant_score = .9
         self.completions = []
         self.reranks = []

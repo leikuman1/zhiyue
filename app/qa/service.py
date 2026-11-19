@@ -368,6 +368,7 @@ class Question:
                 "qa_record_id": str(self.id), "request_id": self.request_id, "config_id": self.snapshot.id,
                 "scope": self.scope, "question_rewritten": self.question_rewritten,
                 "refused": self.refused, "refuse_reason": self.refuse_reason, "sufficiency": self.sufficiency,
+                "comparison": self.agent_trace is not None and not self.refused and self.error is None,
                 "warning": "unsupported_answer" if "no_citation" in self.degraded else None}
 
     def finish_log(self, start):
@@ -398,26 +399,24 @@ class Question:
             agent, plan = None, None
             if self.document_count >= 2 and comparison.enabled(c, self.snapshot.prompts):
                 question = self.question_rewritten
-                if self.document_count <= 5 or comparison.COMPARISON.search(question):
-                    documents = self.comparison_documents()
+                documents = self.comparison_documents()
+                # Full, unambiguous titles can narrow an unrestricted KB.
+                if len(documents) > 5 and not self.scope["document_ids"]:
                     named = comparison.named_documents(question, documents)
-                    if len(documents) > 5:
-                        # An explicit large selection needs narrowing. With a whole-KB
-                        # scope, a question naming 2–5 titles is itself a selection.
-                        if not self.scope["document_ids"] and 2 <= len(named) <= 5:
-                            documents = named
-                        else:
-                            self.answer = ("请选择 2～5 篇论文进行对比" if is_chinese(self.question)
-                                           else "Please select 2 to 5 papers to compare.")
-                            self.save()
-                            saved = True
-                            self.finish_log(start)
-                            yield "final", self.result()
-                            return
-                    if 2 <= len(documents) <= 5:
-                        yield "progress", {"stage": "plan", "message": "正在规划论文对比"}
-                        agent = comparison.Comparison(self, documents)
-                        plan = agent.plan()
+                    if 2 <= len(named) <= 5:
+                        documents = named
+                if len(documents) > 5 and comparison.COMPARISON.search(question):
+                    self.answer = ("请选择 2～5 篇论文进行对比" if is_chinese(self.question)
+                                   else "Please select 2 to 5 papers to compare.")
+                    self.save()
+                    saved = True
+                    self.finish_log(start)
+                    yield "final", self.result()
+                    return
+                if 2 <= len(documents) <= 5:
+                    yield "progress", {"stage": "plan", "message": "正在规划论文对比"}
+                    agent = comparison.Comparison(self, documents)
+                    plan = agent.plan()
             if plan:
                 # M4 provides an upper bound. The plan may select a narrower set.
                 self.scope = {"document_ids": plan["papers"]}
@@ -477,6 +476,7 @@ class Question:
                 try:
                     gc = c["generation"]
                     with self.providers.llm(gc) as client:
+                        client.STAGE = "generate"
                         with closing(client.stream(messages,
                                 temperature=gc["temperature"], max_output_tokens=gc["max_output_tokens"])) as stream:
                             for chunk in stream:
