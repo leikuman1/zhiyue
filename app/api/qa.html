@@ -274,13 +274,16 @@
         const fallback = Array.isArray(data.degraded) && data.degraded.includes("generation_failed");
         const blockHeading = data.answer.slice(match.index).startsWith(`${match[0]} 论文：`)
           && (match.index === 0 || data.answer.slice(0, match.index).endsWith("\n\n"));
-        const citation = (!fallback || blockHeading) ? citations.get(Number(match[1])) : undefined;
+        const candidate = citations.get(Number(match[1]));
+        // 拒答仅绑定每行开头的 related 编号，标题/章节自带的 [n] 是元数据。
+        const relatedHeading = match.index === 0 || data.answer[match.index - 1] === "\n";
+        const citation = (!fallback || blockHeading) && (candidate?.role !== "related" || relatedHeading) ? candidate : undefined;
         const marker = document.createElement(citation ? "button" : "span");
         marker.textContent = match[0];
         if (citation) {
           marker.type = "button";
           marker.className = "citation";
-          marker.setAttribute("aria-label", `查看引用 ${citation.cite_id} 的原文`);
+          marker.setAttribute("aria-label", `${citation.role === "related" ? "查看可能相关片段" : "查看引用"} ${citation.cite_id} 的原文`);
           marker.addEventListener("click", () => showChunk(citation));
         }
         $("answer").append(marker);
@@ -292,13 +295,17 @@
       const labels = {
         rewrite_failed: "追问改写失败，已用原问题继续检索。",
         rerank_failed: "重排失败，已使用向量召回结果。",
+        sufficiency_failed: "证据充分性判断失败，已继续生成，请结合原文核对。",
         invalid_citation_removed: "回答中的非法引用已移除。",
         no_citation: "回答没有合法引用。",
         generation_failed: "答案未生成，以下内容为检索到的证据片段。"
       };
       const degraded = Array.isArray(data.degraded) ? data.degraded : [];
-      $("degraded").textContent = degraded.map((code) => labels[code] || `降级提示：${code}`).join("\n");
-      $("degraded").hidden = degraded.length === 0;
+      const notices = degraded.map((code) => labels[code] || `降级提示：${code}`);
+      if (data.warning === "unsupported_answer") notices.push("此回答未能关联到原文，请谨慎参考");
+      if (data.citations.some((citation) => citation.role === "related")) notices.push("可能相关片段仅供参考，不作为回答证据。");
+      $("degraded").textContent = notices.join("\n");
+      $("degraded").hidden = notices.length === 0;
       renderMetadata(data);
     }
     // 按行解析 SSE，保留跨网络分块的 UTF-8、换行和多行 data。

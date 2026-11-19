@@ -17,6 +17,7 @@ class Settings:
     rerank_model: str
     llm_model: str
     rewrite_model: str = "gpt-4o-mini"
+    sufficiency_model: str | None = None
 
     @classmethod
     def from_env(cls):
@@ -24,12 +25,15 @@ class Settings:
         dim = int(os.getenv("EMBEDDING_DIM", "1024"))
         if not 1 <= dim <= 2000:
             raise ValueError("EMBEDDING_DIM must be 1..2000 for vector HNSW")
+        llm_model = os.getenv("LLM_MODEL", "gpt-4o-mini")
+        rewrite_model = os.getenv("REWRITE_MODEL") or llm_model
         return cls(
             database_url=os.getenv("DATABASE_URL", "postgresql://zhiyue:zhiyue@localhost:55432/zhiyue"),
             default_config=os.getenv("DEFAULT_CONFIG", "default"),
             embedding_model=os.getenv("EMBEDDING_MODEL", "BAAI/bge-m3"),
             embedding_dim=dim,
             rerank_model=os.getenv("RERANK_MODEL", "BAAI/bge-reranker-v2-m3"),
-            llm_model=os.getenv("LLM_MODEL", "gpt-4o-mini"),
-            rewrite_model=os.getenv("REWRITE_MODEL") or os.getenv("LLM_MODEL", "gpt-4o-mini"),
+            llm_model=llm_model,
+            rewrite_model=rewrite_model,
+            sufficiency_model=os.getenv("SUFFICIENCY_MODEL") or rewrite_model,
         )
