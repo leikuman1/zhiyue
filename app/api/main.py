@@ -64,6 +64,8 @@ def create_app():
     app.include_router(router)
     from app.api.qa import router as qa_router
     app.include_router(qa_router)
+    from app.api.observability import router as observability_router
+    app.include_router(observability_router)
 
     @app.get("/healthz")
     def healthz():

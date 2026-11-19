@@ -7,6 +7,10 @@ __pycache__/
 .pytest_cache/
 data/m4-review*.json
 data/m5-pytest*.xml
+data/m7-pytest*.xml
 data/files/*
 !data/files/.gitkeep
 *.log
+eval/corpus/
+eval/reports/
+!eval/reports/.gitkeep

@@ -1,0 +1,15 @@
+{
+  "kind": "synthetic",
+  "papers": [
+    {"id": "paper_00", "path": "corpus/acl-00.pdf", "file_hash": "1c83bfee4de802d662f0279167a5ea7b41c818255258b1c4c0a8091934f3f21d", "title": "Synthetic Evidence Study 00"},
+    {"id": "paper_01", "path": "corpus/neurips-01.pdf", "file_hash": "8c0c9e7461d59c773c01e40e7e6262f27e5d35f74bcf62e1480e9f70c1811fc8", "title": "Synthetic Evidence Study 01"},
+    {"id": "paper_02", "path": "corpus/ieee-02.pdf", "file_hash": "c600071db9f15ebfb4f5da434faaa0ab63e3f35e2f77857cf3a6d1f1b1eb5d1b", "title": "Synthetic Evidence Study 02"},
+    {"id": "paper_03", "path": "corpus/acl-03.pdf", "file_hash": "9588efae235b0abd74ddba801ca2ec29bcd5542430846a55b5b63076ef6d01fc", "title": "Synthetic Evidence Study 03"},
+    {"id": "paper_04", "path": "corpus/neurips-04.pdf", "file_hash": "4550827e4d092279cfb4fcfe817171015af09a60c4eb1fd71e4b4ffe95069f1b", "title": "Synthetic Evidence Study 04"},
+    {"id": "paper_05", "path": "corpus/ieee-05.pdf", "file_hash": "dd06749b7a634b2cb40d91248ee697fe72ff13312811f5567ea4a0a476298a56", "title": "Synthetic Evidence Study 05"},
+    {"id": "paper_06", "path": "corpus/acl-06.pdf", "file_hash": "396fed33e29e028ff220e5d820a8b128581785eb5fb5f17624f07ad6288d3cdc", "title": "Synthetic Evidence Study 06"},
+    {"id": "paper_07", "path": "corpus/neurips-07.pdf", "file_hash": "af10a4d7327e70995d6c3f2b6136b19ced8503819986912a338aae7965692264", "title": "Synthetic Evidence Study 07"},
+    {"id": "paper_08", "path": "corpus/ieee-08.pdf", "file_hash": "a690103162073020cf95b3b9675a5ae67ba78281434911fdc8b982601053b378", "title": "Synthetic Evidence Study 08"},
+    {"id": "paper_09", "path": "corpus/acl-09.pdf", "file_hash": "1c6273df76b09e5959d8034620e6b001641b18b650e797ca362171c7238e1d91", "title": "Synthetic Evidence Study 09"}
+  ]
+}
