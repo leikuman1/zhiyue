@@ -1,0 +1,15 @@
+{
+  "kind": "real",
+  "papers": [
+    {"id":"paper_00","path":"eval-papers/flare.pdf","file_hash":"5536c9136a510c9430a02a3424963ef7e3c2338e8e421ff51c98e7db3480d34c","title":"Active Retrieval Augmented Generation"},
+    {"id":"paper_01","path":"eval-papers/adaptive-rag.pdf","file_hash":"1e5abee712c5d8552416b2fd456bcf2c37a0ba518372e64302db2b7b7bdf643f","title":"Adaptive-RAG: Learning to Adapt Retrieval-Augmented Large Language Models through Question Complexity"},
+    {"id":"paper_02","path":"eval-papers/best-practices-rag.pdf","file_hash":"045d0bf2712448fcadd850760be8eb92c2576b68643a01f52704d15e13e8456e","title":"Searching for Best Practices in Retrieval-Augmented Generation"},
+    {"id":"paper_03","path":"eval-papers/alce.pdf","file_hash":"ae9868f07f0f7ffaae5346778f79b7827d9ec6b13b1e6aae4dff6b2ffc37a2e1","title":"Enabling Large Language Models to Generate Text with Citations"},
+    {"id":"paper_04","path":"eval-papers/realm.pdf","file_hash":"653e9bf290eabefa71d08dc0b1170486336b7d9e31d832921e8305fd78f8d416","title":"REALM: Retrieval-Augmented Language Model Pre-Training"},
+    {"id":"paper_05","path":"eval-papers/superposition.pdf","file_hash":"a185d1be76ae1c07116f6095deb216d531a5872847bc0f5b5cbbdbb78be52f00","title":"Superposition Prompting: Improving and Accelerating Retrieval-Augmented Generation"},
+    {"id":"paper_06","path":"eval-papers/c-rag.pdf","file_hash":"1ca8470b6d42755c2bc2c91fdcec43cd7ea9efe2a2bf082debe462d1e1aea34e","title":"C-RAG: Certified Generation Risks for Retrieval-Augmented Language Models"},
+    {"id":"paper_07","path":"eval-papers/legal-query-rag.pdf","file_hash":"1adc1cb9f7fb90d85c8aa6be24b3438035658bd395e6dc754d95094e6324e2b1","title":"Legal Query RAG"},
+    {"id":"paper_08","path":"eval-papers/context-aware-rag.pdf","file_hash":"7620e3a70dc8e4d26e7d1492d771321538a62289acefad3a212a4a7201d0909a","title":"Context-Aware Retrieval Augmented Generation Using Similarity Validation to Handle Context Inconsistencies in Large Language Models"},
+    {"id":"paper_09","path":"eval-papers/evarag.pdf","file_hash":"49f6e994eedf75a04470d6f4128269950f19485b4282f67ca3e0033324c328e4","title":"EvaRAG: Evaluating Advanced RAG Techniques With Indexing and Distance Metrics"}
+  ]
+}

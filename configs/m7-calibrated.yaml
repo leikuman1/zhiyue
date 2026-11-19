@@ -1,0 +1,65 @@
+name: structured-ingest-v1
+agent:
+  enabled: true
+  max_rounds: 2
+  max_tool_calls: 12
+chunk:
+  strategy: struct-v1
+  tokenizer: estimate-v1
+  max_tokens: 512
+  overlap_tokens: 64
+  embed_with_heading: true
+  min_section_tokens: 50
+parse:
+  quality:
+    min_total_chars: 2000
+    max_garbled_ratio: 0.05
+    max_empty_page_ratio: 0.2
+  strategy: pymupdf-2col-v1
+  include_references: false
+history:
+  max_turns: 4
+  token_budget: 1000
+  count_strategy: cjk1-other-quarter-v1
+  assistant_max_tokens: 300
+  recent_document_turns: 4
+prompts:
+  plan: plan-v1
+  answer: answer-v1
+  rewrite: rewrite-v1
+  coverage: coverage-v1
+  sufficiency: sufficiency-v1
+refusal:
+  llm_sufficiency_check: true
+  rerank_score_threshold: 0.6719159483909607
+rewrite:
+  model: codex/gpt-6.1-sol
+  provider: openai-compatible
+  temperature: 0
+  max_output_tokens: 200
+embedding:
+  dim: 1024
+  model: BAAI/bge-m3
+  provider: openai-compatible
+retrieval:
+  top_n: 30
+  rerank:
+    model: BAAI/bge-reranker-v2-m3
+    top_k: 6
+    enabled: true
+    provider: rerank-compatible
+  dedup_overlap_ratio: 0.5
+  context_token_budget: 3000
+  ef_search_multiplier: 4
+  exact_scan_max_chunks: 5000
+  context_count_strategy: cjk1-other-quarter-v1
+generation:
+  model: codex/gpt-6.1-sol
+  provider: openai-compatible
+  temperature: 0.2
+  max_output_tokens: 1024
+sufficiency:
+  model: codex/gpt-6.1-sol
+  provider: openai-compatible
+  temperature: 0
+  max_output_tokens: 512

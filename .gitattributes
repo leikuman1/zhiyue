@@ -1,0 +1,2 @@
+# Evaluation hashes cover the exact bytes of the sample files.
+eval/real/cases.jsonl text eol=lf

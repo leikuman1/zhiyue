@@ -1,0 +1,231 @@
+{
+  "source_run_id": "01a1f2a2-7396-7dc5-8a61-9e9c8e901e98",
+  "source_cases_hash": "866c977c62cca566cf6013efc5b92ce8167cfeaa0482678d8f9eb312e61cd4ad",
+  "rerank_model": "BAAI/bge-reranker-v2-m3",
+  "corpus_kind": "real",
+  "status": "needs_validation",
+  "before": {
+    "threshold": 0.1,
+    "false_refusal_rate": 0.0,
+    "unanswerable_refusal_rate": 0.6666666666666666,
+    "missed_refusal_rate": 0.33333333333333337,
+    "balanced_error": 0.16666666666666669
+  },
+  "selected": {
+    "threshold": 0.6719159483909607,
+    "false_refusal_rate": 0.08695652173913043,
+    "unanswerable_refusal_rate": 0.6666666666666666,
+    "missed_refusal_rate": 0.33333333333333337,
+    "balanced_error": 0.21014492753623187
+  },
+  "trials": [
+    {
+      "threshold": 0.0033515894319862127,
+      "false_refusal_rate": 0.0,
+      "unanswerable_refusal_rate": 0.0,
+      "missed_refusal_rate": 1.0,
+      "balanced_error": 0.5
+    },
+    {
+      "threshold": 0.007607399020344019,
+      "false_refusal_rate": 0.0,
+      "unanswerable_refusal_rate": 0.16666666666666666,
+      "missed_refusal_rate": 0.8333333333333334,
+      "balanced_error": 0.4166666666666667
+    },
+    {
+      "threshold": 0.010973110795021057,
+      "false_refusal_rate": 0.0,
+      "unanswerable_refusal_rate": 0.3333333333333333,
+      "missed_refusal_rate": 0.6666666666666667,
+      "balanced_error": 0.33333333333333337
+    },
+    {
+      "threshold": 0.025877615436911583,
+      "false_refusal_rate": 0.0,
+      "unanswerable_refusal_rate": 0.5,
+      "missed_refusal_rate": 0.5,
+      "balanced_error": 0.25
+    },
+    {
+      "threshold": 0.36709582805633545,
+      "false_refusal_rate": 0.0,
+      "unanswerable_refusal_rate": 0.6666666666666666,
+      "missed_refusal_rate": 0.33333333333333337,
+      "balanced_error": 0.16666666666666669
+    },
+    {
+      "threshold": 0.42334097623825073,
+      "false_refusal_rate": 0.043478260869565216,
+      "unanswerable_refusal_rate": 0.6666666666666666,
+      "missed_refusal_rate": 0.33333333333333337,
+      "balanced_error": 0.18840579710144928
+    },
+    {
+      "threshold": 0.6719159483909607,
+      "false_refusal_rate": 0.08695652173913043,
+      "unanswerable_refusal_rate": 0.6666666666666666,
+      "missed_refusal_rate": 0.33333333333333337,
+      "balanced_error": 0.21014492753623187
+    },
+    {
+      "threshold": 0.7303104996681213,
+      "false_refusal_rate": 0.13043478260869565,
+      "unanswerable_refusal_rate": 0.6666666666666666,
+      "missed_refusal_rate": 0.33333333333333337,
+      "balanced_error": 0.23188405797101447
+    },
+    {
+      "threshold": 0.7628332376480103,
+      "false_refusal_rate": 0.13043478260869565,
+      "unanswerable_refusal_rate": 0.8333333333333334,
+      "missed_refusal_rate": 0.16666666666666663,
+      "balanced_error": 0.1485507246376811
+    },
+    {
+      "threshold": 0.7646985054016113,
+      "false_refusal_rate": 0.13043478260869565,
+      "unanswerable_refusal_rate": 1.0,
+      "missed_refusal_rate": 0.0,
+      "balanced_error": 0.06521739130434778
+    },
+    {
+      "threshold": 0.8315306305885315,
+      "false_refusal_rate": 0.17391304347826086,
+      "unanswerable_refusal_rate": 1.0,
+      "missed_refusal_rate": 0.0,
+      "balanced_error": 0.08695652173913038
+    },
+    {
+      "threshold": 0.9013257622718811,
+      "false_refusal_rate": 0.21739130434782608,
+      "unanswerable_refusal_rate": 1.0,
+      "missed_refusal_rate": 0.0,
+      "balanced_error": 0.10869565217391308
+    },
+    {
+      "threshold": 0.911643385887146,
+      "false_refusal_rate": 0.2608695652173913,
+      "unanswerable_refusal_rate": 1.0,
+      "missed_refusal_rate": 0.0,
+      "balanced_error": 0.13043478260869568
+    },
+    {
+      "threshold": 0.9471045136451721,
+      "false_refusal_rate": 0.30434782608695654,
+      "unanswerable_refusal_rate": 1.0,
+      "missed_refusal_rate": 0.0,
+      "balanced_error": 0.15217391304347827
+    },
+    {
+      "threshold": 0.958938717842102,
+      "false_refusal_rate": 0.34782608695652173,
+      "unanswerable_refusal_rate": 1.0,
+      "missed_refusal_rate": 0.0,
+      "balanced_error": 0.17391304347826086
+    },
+    {
+      "threshold": 0.9617759585380554,
+      "false_refusal_rate": 0.391304347826087,
+      "unanswerable_refusal_rate": 1.0,
+      "missed_refusal_rate": 0.0,
+      "balanced_error": 0.19565217391304346
+    },
+    {
+      "threshold": 0.9639622569084167,
+      "false_refusal_rate": 0.43478260869565216,
+      "unanswerable_refusal_rate": 1.0,
+      "missed_refusal_rate": 0.0,
+      "balanced_error": 0.21739130434782605
+    },
+    {
+      "threshold": 0.9648318290710449,
+      "false_refusal_rate": 0.4782608695652174,
+      "unanswerable_refusal_rate": 1.0,
+      "missed_refusal_rate": 0.0,
+      "balanced_error": 0.23913043478260865
+    },
+    {
+      "threshold": 0.9768384695053101,
+      "false_refusal_rate": 0.5217391304347826,
+      "unanswerable_refusal_rate": 1.0,
+      "missed_refusal_rate": 0.0,
+      "balanced_error": 0.26086956521739135
+    },
+    {
+      "threshold": 0.9774437546730042,
+      "false_refusal_rate": 0.5652173913043478,
+      "unanswerable_refusal_rate": 1.0,
+      "missed_refusal_rate": 0.0,
+      "balanced_error": 0.28260869565217384
+    },
+    {
+      "threshold": 0.9811570048332214,
+      "false_refusal_rate": 0.6086956521739131,
+      "unanswerable_refusal_rate": 1.0,
+      "missed_refusal_rate": 0.0,
+      "balanced_error": 0.30434782608695654
+    },
+    {
+      "threshold": 0.9847049713134766,
+      "false_refusal_rate": 0.6521739130434783,
+      "unanswerable_refusal_rate": 1.0,
+      "missed_refusal_rate": 0.0,
+      "balanced_error": 0.32608695652173914
+    },
+    {
+      "threshold": 0.9878252148628235,
+      "false_refusal_rate": 0.6956521739130435,
+      "unanswerable_refusal_rate": 1.0,
+      "missed_refusal_rate": 0.0,
+      "balanced_error": 0.34782608695652173
+    },
+    {
+      "threshold": 0.9882085919380188,
+      "false_refusal_rate": 0.7391304347826086,
+      "unanswerable_refusal_rate": 1.0,
+      "missed_refusal_rate": 0.0,
+      "balanced_error": 0.3695652173913043
+    },
+    {
+      "threshold": 0.9890839457511902,
+      "false_refusal_rate": 0.782608695652174,
+      "unanswerable_refusal_rate": 1.0,
+      "missed_refusal_rate": 0.0,
+      "balanced_error": 0.3913043478260869
+    },
+    {
+      "threshold": 0.9919114708900452,
+      "false_refusal_rate": 0.8260869565217391,
+      "unanswerable_refusal_rate": 1.0,
+      "missed_refusal_rate": 0.0,
+      "balanced_error": 0.4130434782608696
+    },
+    {
+      "threshold": 0.9943673014640808,
+      "false_refusal_rate": 0.8695652173913043,
+      "unanswerable_refusal_rate": 1.0,
+      "missed_refusal_rate": 0.0,
+      "balanced_error": 0.4347826086956521
+    },
+    {
+      "threshold": 0.9969682097434998,
+      "false_refusal_rate": 0.9130434782608695,
+      "unanswerable_refusal_rate": 1.0,
+      "missed_refusal_rate": 0.0,
+      "balanced_error": 0.4565217391304348
+    },
+    {
+      "threshold": 0.9998206496238708,
+      "false_refusal_rate": 0.9565217391304348,
+      "unanswerable_refusal_rate": 1.0,
+      "missed_refusal_rate": 0.0,
+      "balanced_error": 0.4782608695652174
+    }
+  ],
+  "eligible": 29,
+  "eligible_answerable": 23,
+  "eligible_unanswerable": 6,
+  "warning": "Gate-only calibration; validate the new config with a full rerun and human review.",
+  "config_id": "cfg_8062c07cb04e58249d9201abbf4e02e30cec2b4fb0883250c62ec9651e174666"
+}
