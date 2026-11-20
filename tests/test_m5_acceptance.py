@@ -207,11 +207,14 @@ def invalid_sufficiency(case, valid, evidence):
     return json.dumps(value)
 
 
-def configure(env, monkeypatch, *, threshold=.1, sufficiency=True, rerank=True):
+def configure(env, monkeypatch, *, threshold=.1, sufficiency=True, rerank=True, vector_only=False):
     """Select a new immutable snapshot without touching repository config files."""
     content = deepcopy(env.snapshot.content)
     content["refusal"].update(rerank_score_threshold=threshold, llm_sufficiency_check=sufficiency)
     content["retrieval"]["rerank"]["enabled"] = rerank
+    if vector_only:
+        content["retrieval"].pop("strategy", None)
+        content["retrieval"].pop("rrf_k", None)
     content["sufficiency"].update(model=env.providers.sufficiency_model, temperature=0, max_output_tokens=512)
     content = normalize(content)
     canonical = json.dumps({"config": content, "prompts": env.snapshot.prompts}, sort_keys=True,
@@ -421,9 +424,9 @@ def test_acceptance_05_invalid_json_schema_ids_and_timeout_fail_open(trust):
 @pytest.mark.parametrize("mode", ["failed", "disabled"])
 def test_acceptance_06_rerank_failure_or_disabled_skips_score_gate(trust, monkeypatch, mode):
     env = trust
-    # Every possible vector similarity is below 2; applying the rerank threshold
-    # to fallback vector scores would incorrectly refuse this answer.
-    configure(env, monkeypatch, threshold=2, rerank=mode != "disabled")
+    # This historical fallback fixture places its gold in the vector top six.
+    # All vector scores are below 2, so applying the gate would refuse it.
+    configure(env, monkeypatch, threshold=2, rerank=mode != "disabled", vector_only=True)
     env.providers.fail_rerank = mode == "failed"
     result, record = ask(env, env.questions[0].text)
     assert not result["refused"]
@@ -438,7 +441,7 @@ def test_acceptance_06_rerank_failure_or_disabled_skips_score_gate(trust, monkey
 
 def test_rerank_model_mismatch_degrades_and_skips_score_gate(trust, monkeypatch):
     env = trust
-    configure(env, monkeypatch, threshold=2)
+    configure(env, monkeypatch, threshold=2, vector_only=True)
     original = TrustRerank.rerank
 
     def mismatched(self, query, texts, top_k):

@@ -1,10 +1,15 @@
 """M7 pure metric / judge unit tests; no database or real model needed."""
 from copy import deepcopy
 import json
+import sys
+from types import SimpleNamespace
 
+import httpx
 import pytest
 
-from app.evaluation import judge, metrics
+from app.core.settings import ROOT
+from app.evaluation import __main__ as cli, judge, metrics
+from app.providers import LLMClient, base
 from app.providers.types import LLMResult
 
 
@@ -285,6 +290,63 @@ def test_judge_default_provider_created_and_closed(sample, judge_config, monkeyp
     assert judge.judge_case(case, "answer", judge_config) == expected
     assert seen == [{"model": "judge"}]
     assert client.closed
+
+
+def test_standard_cli_uses_judge_model_with_existing_llm_connection(sample, monkeypatch):
+    case, _, _, expected = sample
+    connection = 'https://llm.example.test/v1'
+    monkeypatch.setenv('LLM_BASE_URL', connection)
+    monkeypatch.setenv('LLM_API_KEY', 'test-credential')
+    monkeypatch.setenv('LLM_MODEL', 'generator')
+    monkeypatch.setenv('JUDGE_MODEL', 'independent')
+    monkeypatch.setattr(base, 'load_dotenv', lambda *args, **kwargs: None)
+    monkeypatch.setattr(judge, 'load_dotenv', lambda *args, **kwargs: None)
+    monkeypatch.setattr(cli.Settings, 'from_env', lambda: SimpleNamespace(database_url='unused'))
+    monkeypatch.setattr(cli, 'load_config', lambda *args, **kwargs: SimpleNamespace(
+        content={'generation': {'model': 'generator'}}))
+    monkeypatch.setattr(sys, 'argv', ['evaluation', 'run', '--manifest', 'unused.json'])
+
+    requests = []
+
+    def transport(request):
+        payload = json.loads(request.content)
+        requests.append((str(request.url), request.headers['Authorization'], payload['model']))
+        return httpx.Response(200, json={'choices': [{
+            'message': {'content': json.dumps(expected)}, 'finish_reason': 'stop',
+        }]})
+
+    from_env = LLMClient.from_env
+    monkeypatch.setattr(LLMClient, 'from_env', lambda **kwargs: from_env(
+        **kwargs, transport=httpx.MockTransport(transport)))
+
+    def capture_run(connect, snapshot, **kwargs):
+        assert kwargs['judge_client'] is None
+        assert kwargs['no_judge'] is False
+        config = kwargs['judge_config']
+        assert config['model'] == 'independent'
+        assert config['prompt_version'] == 'judge-v1'
+        assert judge.judge_case(case, 'answer', config) == expected
+        return {'id': 'test-run'}
+
+    monkeypatch.setattr(cli, 'run', capture_run)
+    cli.main()
+    assert requests == [(connection + '/chat/completions', 'Bearer test-credential', 'independent')]
+
+
+def test_no_judge_cli_ignores_missing_judge_yaml(monkeypatch, tmp_path):
+    monkeypatch.setattr(cli.Settings, 'from_env', lambda: SimpleNamespace(database_url='unused'))
+    monkeypatch.setattr(cli, 'load_config', lambda *args, **kwargs: SimpleNamespace(content={}))
+    monkeypatch.setattr(sys, 'argv', ['evaluation', 'run', '--manifest', 'unused.json',
+                                     '--no-judge', '--judge', str(tmp_path / 'absent.yaml')])
+
+    def capture_run(connect, snapshot, **kwargs):
+        assert kwargs['no_judge'] is True
+        assert kwargs['judge_config'] is kwargs['judge_client'] is None
+        assert kwargs['clients'] is None
+        return {'id': 'test-run'}
+
+    monkeypatch.setattr(cli, 'run', capture_run)
+    cli.main()
 
 
 def test_unanswerable_without_targets_never_calls_model(monkeypatch):

@@ -142,7 +142,7 @@ def test_m5_upgrade_preserves_historical_records(db, tmp_path, monkeypatch):
         db.execute("""INSERT INTO qa_record(id,request_id,config_id,question_raw,sufficiency)
             VALUES (%s,'legacy',%s,'old question',%s)""", (qa_id, snapshot.id, Jsonb(result)))
         monkeypatch.setattr(db_module, "ROOT", ROOT)
-        assert migrate(db, 3) == ["003_m5.sql"]
+        assert migrate(db, 3) == ["003_m5.sql", "004_hybrid_retrieval.sql"]
         assert migrate(db, 3) == []
         assert db.execute("""SELECT question_raw,sufficiency,rerank_max_score,rerank_score_threshold
             FROM qa_record WHERE id=%s""", (qa_id,)).fetchone() == ("old question", result, None, None)

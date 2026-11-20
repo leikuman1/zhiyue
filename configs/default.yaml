@@ -1,6 +1,6 @@
-name: structured-ingest-v1
+name: quality-fts-rrf-v1
 parse:
-  strategy: pymupdf-2col-v1
+  strategy: pymupdf-2col-v2
   include_references: false
   quality:
     max_empty_page_ratio: 0.2
@@ -18,6 +18,8 @@ embedding:
   model: ${EMBEDDING_MODEL}
   dim: ${EMBEDDING_DIM}
 retrieval:
+  strategy: fts-rrf-v1
+  rrf_k: 60
   top_n: 30
   rerank:
     enabled: true

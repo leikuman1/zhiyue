@@ -37,6 +37,11 @@ def validate_config(conn, kb_id, snapshot):
         for value in (retrieval["top_n"], retrieval["rerank"]["top_k"], retrieval["context_token_budget"]):
             if type(value) is not int or value < 1:
                 raise ValueError()
+        strategy = retrieval.get("strategy", "vector-v1")
+        if strategy not in ("vector-v1", "fts-rrf-v1"):
+            raise ValueError()
+        if strategy == "fts-rrf-v1" and (type(retrieval.get("rrf_k")) is not int or retrieval["rrf_k"] < 1):
+            raise ValueError()
         for key, default in (("exact_scan_max_chunks", 5000), ("ef_search_multiplier", 4)):
             value = retrieval.get(key, default)
             if type(value) is not int or value < (4 if key == "ef_search_multiplier" else 0):
@@ -90,7 +95,8 @@ def validate_config(conn, kb_id, snapshot):
         raise IngestError("embedding_model_mismatch", 409)
 
 
-def retrieve(conn, kb_id, scope, vector, top_n, model, *, exact_scan_max_chunks=5000, ef_search_multiplier=4):
+def retrieve(conn, kb_id, scope, vector, top_n, model, *, exact_scan_max_chunks=5000,
+             ef_search_multiplier=4, query=None, rrf_k=None):
     if not vector or not all(math.isfinite(x) for x in vector) or not any(vector):
         raise ModelUnavailable("Invalid query embedding")
     if scope.get("empty"):
@@ -109,17 +115,51 @@ def retrieve(conn, kb_id, scope, vector, top_n, model, *, exact_scan_max_chunks=
             conn.execute("SET LOCAL enable_bitmapscan=off")
         else:
             conn.execute("SELECT set_config('hnsw.ef_search',%s,true)", (str(max(40, ef_search_multiplier * top_n)),))
-        # HNSW requires the distance operator alone in the inner ORDER BY.
-        # Exact scans break all ties by ID; ANN candidates are sorted afterwards.
-        tie_order = ",c.id" if count <= exact_scan_max_chunks else ""
+        # HNSW needs the distance operator alone in its ORDER BY. For the
+        # hybrid strategy, break exact ties by source identity across rebuilds.
+        source_join = "JOIN document_version v ON v.id=c.version_id" if rrf_k is not None else ""
+        source_column = "v.file_hash" if rrf_k is not None else "c.id"
+        tie_order = f",{source_column},c.seq,c.id" if count <= exact_scan_max_chunks else ""
         rows = conn.execute(f"""WITH nearest AS MATERIALIZED (
-            SELECT c.*,d.title AS document_title,1-(c.embedding <=> %s::vector) AS score
-            FROM chunk c JOIN document d ON d.id=c.document_id WHERE {where}
+            SELECT c.*,d.title AS document_title,{source_column} AS source_key,
+                1-(c.embedding <=> %s::vector) AS score
+            FROM chunk c JOIN document d ON d.id=c.document_id {source_join} WHERE {where}
             ORDER BY c.embedding <=> %s::vector{tie_order} LIMIT %s)
-            SELECT * FROM nearest ORDER BY score DESC,id""", [encoded, *params, encoded, top_n]).fetchall()
+            SELECT * FROM nearest ORDER BY score DESC,source_key,seq,id""",
+            [encoded, *params, encoded, top_n]).fetchall()
+    if rrf_k is not None:
+        rows = fuse_ranks(rows, keyword_candidates(conn, where, params, query, top_n), top_n, rrf_k)
     if any(row["embedding_model"] != model for row in rows):
         raise ModelUnavailable("Embedding model mismatch")
     return rows
+
+
+def keyword_candidates(conn, where, params, query, top_n):
+    # Join terms with OR so a prose question need not match every word.
+    # Latin names/abbreviations also remain searchable inside CJK questions.
+    terms = dict.fromkeys(re.findall(r"[A-Za-z0-9]+(?:[-.][A-Za-z0-9]+)*", (query or "").lower()))
+    if not terms:
+        return []
+    return conn.execute(f"""WITH keywords AS (
+        SELECT websearch_to_tsquery('english'::regconfig, %s) AS query)
+        SELECT c.*,d.title AS document_title,v.file_hash AS source_key,
+            ts_rank_cd(to_tsvector('english'::regconfig,c.text), keywords.query) AS score
+        FROM chunk c JOIN document d ON d.id=c.document_id
+        JOIN document_version v ON v.id=c.version_id CROSS JOIN keywords
+        WHERE {where} AND to_tsvector('english'::regconfig,c.text) @@ keywords.query
+        ORDER BY score DESC,source_key,c.seq,c.id LIMIT %s""",
+        [" OR ".join(f'"{term}"' for term in terms), *params, top_n]).fetchall()
+
+
+def fuse_ranks(vectors, keywords, top_n, k):
+    candidates, scores = {}, {}
+    for rows in (vectors, keywords):
+        for rank, row in enumerate(rows, 1):
+            chunk_id = row["id"]
+            candidates[chunk_id] = row
+            scores[chunk_id] = scores.get(chunk_id, 0.0) + 1 / (k + rank)
+    ordered = sorted(candidates.values(), key=lambda r: (-scores[r["id"]], r["source_key"], r["seq"], r["id"]))
+    return [dict(row, score=scores[row["id"]]) for row in ordered[:top_n]]
 
 
 def deduplicate(rows, overlap_ratio=0.5):
@@ -287,7 +327,8 @@ class Question:
             retrieved = retrieve(self.conn, self.session["kb_id"], scope, result.vectors[0],
                 retrieval["top_n"], result.model,
                 exact_scan_max_chunks=retrieval.get("exact_scan_max_chunks", 5000),
-                ef_search_multiplier=retrieval.get("ef_search_multiplier", 4))
+                ef_search_multiplier=retrieval.get("ef_search_multiplier", 4), query=query,
+                rrf_k=retrieval["rrf_k"] if retrieval.get("strategy") == "fts-rrf-v1" else None)
         with self.stage("rerank"):
             rc = retrieval["rerank"]
             limit = len(retrieved) if full_rerank else rc["top_k"]
@@ -301,7 +342,7 @@ class Question:
                     if result.model != rc["model"]:
                         raise ModelUnavailable("Rerank model mismatch")
                     ranked = [dict(retrieved[i], score=score) for i, score in result.results]
-                    ranked.sort(key=lambda row: (-row["score"], str(row["id"])))
+                    ranked.sort(key=lambda row: (-row["score"], row["source_key"], row["seq"], row["id"]))
                     rerank_ok = True
                 except (ModelError, ValueError):
                     self.mark_degraded("rerank_failed")

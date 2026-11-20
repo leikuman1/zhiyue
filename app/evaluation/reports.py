@@ -69,7 +69,7 @@ def write_report(run, directory, previous=None):
         or (r['scores'].get('answerable_false_refusal_rate') or 0) > 0
         or r['record'].get('degraded')]
     text = [f'# M7 run_{run["id"]}', '',f'配置：`{run["config_id"]}`；代码：`{run["git_commit"]}`',
-        f'样本：`{run["cases_hash"]}`；评分配置：`{run["judge_config"].get("hash", "see JSON")}`',
+        f'样本：`{run["cases_hash"]}`；评分配置：`{run["judge_config"].get("hash", run["judge_config"].get("status", "see JSON"))}`',
         '', '语料类型：'+run['summary']['corpus_kind']+'。合成结果不证明真实论文质量；人工复核状态：'+run['summary']['human_review']['status'],
         '', '## 配置摘要', '', '```json',json.dumps(run['config'],ensure_ascii=False,indent=2),'```',
         '', '## 指标', '', '```json',json.dumps(run['summary'],ensure_ascii=False,indent=2),'```',
@@ -77,6 +77,8 @@ def write_report(run, directory, previous=None):
     text += [f'- {r["case_id"]} — qa_record_id `{r["qa_record_id"]}`；{r.get("error") or r["scores"]}' for r in failed] or ['无。']
     text += ['', '## 与上次运行比较','','```json',json.dumps(comparison,ensure_ascii=False,indent=2),'```']
     (directory/(name+'.md')).write_text('\n'.join(text)+'\n',encoding='utf-8')
+    if run['summary']['human_review']['status'] == 'skipped':
+        return
     review = {'run_id':run['id'],'cases_hash':run['cases_hash'],'reviews':[
         {'case_id':r['case_id'],'qa_record_id':r['qa_record_id'],'question':r['case']['question'],
          'answer':r['record']['answer'],'key_points':r['case']['key_points'],
@@ -88,6 +90,8 @@ def write_report(run, directory, previous=None):
 
 
 def score_review(run, review):
+    if run['summary']['human_review']['status'] == 'skipped':
+        raise ValueError('Model scoring was skipped for this run')
     if review.get('run_id') != run['id'] or review.get('cases_hash') != run['cases_hash']:
         raise ValueError('Review belongs to a different run')
     rows = review.get('reviews',[])
@@ -110,15 +114,7 @@ def score_review(run, review):
             'reliable':agreements>=8,'sample_ids':sorted(wanted)}
 
 
-def calibrate(run, snapshot):
-    """Grid search score gate against answerability, never mutate an archived config.
-
-    Excludes rerank-disabled/failed/error records. With a strict score < threshold
-    gate, observed scores bound the distinct decisions. Select the highest boundary
-    with a false-refusal rate at most 10%, as specified by M5.
-    """
-    if snapshot.id != run['config_id']:
-        raise ValueError('Calibration requires the evaluated config snapshot')
+def _calibration_rows(run):
     rows = []
     for result in run['results']:
         record = result['record']
@@ -130,24 +126,55 @@ def calibrate(run, snapshot):
         if maximum is None:  # Older reports did not persist the score gate separately.
             maximum = max(row['score'] for row in record['reranked'])
         rows.append((float(maximum), result['answerable']))
+    return rows
+
+
+def _calibration_rates(rows, threshold):
     positives = sum(label for _, label in rows)
     negatives = len(rows) - positives
-    if not positives or not negatives:
-        raise ValueError('Calibration requires valid answerable and unanswerable rerank scores')
+    false_refusal = sum(label and threshold is not None and score < threshold
+                        for score, label in rows) / positives
+    refusal = sum(not label and threshold is not None and score < threshold
+                  for score, label in rows) / negatives
+    return {'threshold': threshold, 'false_refusal_rate': false_refusal,
+            'unanswerable_refusal_rate': refusal, 'missed_refusal_rate': 1 - refusal,
+            'balanced_error': (false_refusal + 1 - refusal) / 2}
 
-    def rates(threshold):
-        false_refusal = sum(label and threshold is not None and score < threshold
-                            for score, label in rows) / positives
-        refusal = sum(not label and threshold is not None and score < threshold
-                      for score, label in rows) / negatives
-        return {'threshold': threshold, 'false_refusal_rate': false_refusal,
-                'unanswerable_refusal_rate': refusal, 'missed_refusal_rate': 1 - refusal,
-                'balanced_error': (false_refusal + 1 - refusal) / 2}
 
-    trials = [rates(threshold) for threshold in sorted({score for score, _ in rows})]
-    best = max((trial for trial in trials if trial['false_refusal_rate'] <= 0.10),
-               key=lambda trial: trial['threshold'])
-    before = rates(snapshot.content['refusal']['rerank_score_threshold'])
+def calibrate(run, snapshot, *, additional_runs=()):
+    """Select the highest observed score boundary with ≤10% gate false refusals in each run."""
+    sources = (run, *additional_runs)
+    rows_by_run = {}
+    for source in sources:
+        if source['config_id'] != snapshot.id:
+            raise ValueError('Calibration requires runs with the evaluated config snapshot')
+        if source['cases_hash'] != run['cases_hash']:
+            raise ValueError('Calibration requires matching cases_hash across runs')
+        if any(source['summary'].get(key) != run['summary'].get(key)
+               for key in ('corpus_kind', 'corpus_hashes')):
+            raise ValueError('Calibration requires matching corpus across runs')
+        if source['id'] in rows_by_run:
+            raise ValueError('Calibration source runs must be distinct')
+        rows = _calibration_rows(source)
+        if not any(label for _, label in rows) or not any(not label for _, label in rows):
+            raise ValueError('Calibration requires valid answerable and unanswerable rerank scores in each run')
+        rows_by_run[source['id']] = rows
+    rows = [row for series in rows_by_run.values() for row in series]
+    positives = sum(label for _, label in rows)
+    negatives = len(rows) - positives
+
+    def evaluate(threshold):
+        rates = _calibration_rates(rows, threshold)
+        if len(rows_by_run) > 1:
+            rates['by_run'] = {run_id: _calibration_rates(series, threshold)
+                               for run_id, series in rows_by_run.items()}
+        return rates
+
+    trials = [evaluate(threshold) for threshold in sorted({score for score, _ in rows})]
+    best = next(trial for trial in reversed(trials) if all(
+        rates['false_refusal_rate'] <= 0.10 for rates in trial.get('by_run', {}).values()
+    ) and trial['false_refusal_rate'] <= 0.10)
+    before = evaluate(snapshot.content['refusal']['rerank_score_threshold'])
     content = deepcopy(snapshot.content)
     content['refusal']['rerank_score_threshold'] = best['threshold']
     # Same canonical representation as load_config; archive creates a new immutable config.
@@ -160,4 +187,11 @@ def calibrate(run, snapshot):
         'before':before,'selected':best,'trials':trials,'eligible':len(rows),
         'eligible_answerable':positives,'eligible_unanswerable':negatives,
         'warning':'Gate-only calibration; validate the new config with a full rerun and human review.'}
+    if len(rows_by_run) > 1:
+        evidence['source_run_ids'] = list(rows_by_run)
+        evidence['eligible_by_run'] = {
+            run_id: {'answerable': sum(label for _, label in series),
+                     'unanswerable': sum(not label for _, label in series)}
+            for run_id, series in rows_by_run.items()
+        }
     return proposal,evidence

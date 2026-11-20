@@ -191,3 +191,79 @@ def test_line_joining_hyphens_and_caption_retention(tmp_path):
     assert any("international method works." in p.text for p in result.paragraphs)
     caption = next(p for p in result.paragraphs if p.text.startswith("Fig."))
     assert caption.section_path == "1 Method" and not caption.is_heading
+
+
+def test_v2_running_margin_and_robust_column_order(tmp_path):
+    import pymupdf
+
+    path = tmp_path / "gutter.pdf"
+    with pymupdf.open() as pdf:
+        for i in range(4):
+            page = pdf.new_page(width=600, height=800)
+            if i == 0:
+                page.insert_text((210, 85), "A Two-Line Paper", fontsize=22, fontname="hebo")
+                page.insert_text((215, 111), "with a Real Title", fontsize=22, fontname="hebo")
+            else:
+                page.insert_text((175, 58), "Repeated running title", fontsize=10)
+            page.insert_text((290, 747), str(i + 1), fontsize=10)
+            page.insert_text((55, 216), "1 Method", fontsize=12, fontname="hebo")
+            page.insert_text((305, 246), "Right evidence provides enough text to establish the column.\n"
+                                        "A second line provides stronger evidence of the right column.\n"
+                                        "The right column continues next to the left one.\n"
+                                        "The overlap between columns is intentional.", fontsize=9)
+            page.insert_text((55, 270), "Left evidence provides enough text to establish the column.\n"
+                                       "The left reading order must precede the right column here.", fontsize=9)
+            # Neither the widest formula fragment nor a gutter-crossing label
+            # aligned with prose should put the right prose before the left.
+            page.insert_text((265, 273), "crosses gutter", fontsize=9)
+        pdf.save(path)
+
+    v1 = parser_for({"strategy": "pymupdf-2col-v1"}).parse(str(path))
+    v2 = parser_for({"strategy": "pymupdf-2col-v2"}).parse(str(path))
+    assert any("Repeated running title" in page.text for page in v1.pages)
+    assert v2.title == "A Two-Line Paper with a Real Title"
+    assert v2.parse_report["layout"]["2col"] == 4
+    assert v2.parse_report["strategy"] == "pymupdf-2col-v2"
+    assert v2.parse_report["header_footer_removed"] == 7
+    assert all("Repeated running title" not in p.text for p in v2.paragraphs)
+    assert all(page.text.index("Left evidence") < page.text.index("Right evidence") for page in v2.pages)
+
+
+@pytest.mark.parametrize("appendix_heading", ["split", "Appendix A Additional Evidence", "APPENDICES"])
+def test_v2_excludes_bibliography_and_recovers_appendix(tmp_path, appendix_heading):
+    import pymupdf
+
+    path = tmp_path / "split-appendix.pdf"
+    with pymupdf.open() as pdf:
+        page = pdf.new_page()
+        page.insert_text((40, 90), "Paper Title", fontsize=20, fontname="hebo")
+        page.insert_text((40, 140), "1 Study Design", fontsize=12, fontname="hebo")
+        page.insert_text((40, 175), "Evidence appears before the bibliography.", fontsize=10)
+        page.insert_text((40, 225), "References", fontsize=12, fontname="hebo")
+        page.insert_text((40, 260), "A. Smith and B. Jones", fontsize=10)
+        page.insert_text((40, 290), "A Cited Article Title", fontsize=10, fontname="hebo")
+        page.insert_text((40, 320), "Another Other Cited Article", fontsize=10)
+        page = pdf.new_page()
+        if appendix_heading == "split":
+            page.insert_text((40, 90), "A", fontsize=12, fontname="hebo")
+            page.insert_text((65, 90), "Additional Evidence", fontsize=12, fontname="hebo")
+        else:
+            page.insert_text((40, 90), appendix_heading, fontsize=12, fontname="hebo")
+        page.insert_text((40, 130), "A.1 Extra Details", fontsize=10, fontname="hebo")
+        page.insert_text((40, 165), "Evidence after the bibliography must appear in chunks.", fontsize=10)
+        pdf.save(path)
+
+    cfg = {"strategy": "pymupdf-2col-v2"}
+    parsed = parser_for(cfg).parse(str(path))
+    included = parser_for(cfg | {"include_references": True}).parse(str(path))
+    assert parsed.paragraphs == [p for p in included.paragraphs if not p.is_reference]
+    assert not any("Cited" in p.text or "Smith" in p.text for p in parsed.paragraphs)
+    assert all(p.is_reference for p in included.paragraphs if "Cited" in p.text or "Smith" in p.text)
+    expected_paths = {
+        "split": "Appendix > A Additional Evidence > A.1 Extra Details",
+        "Appendix A Additional Evidence": "Appendix > Appendix A Additional Evidence > A.1 Extra Details",
+        "APPENDICES": "Appendix > A.1 Extra Details",
+    }
+    appendix_paragraph = next(p for p in parsed.paragraphs if p.text.startswith("Evidence after"))
+    assert appendix_paragraph.section_path == expected_paths[appendix_heading]
+    assert appendix_paragraph.page_start == appendix_paragraph.page_end == 2

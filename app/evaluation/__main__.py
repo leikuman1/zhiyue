@@ -30,6 +30,7 @@ def main():
     execute.add_argument('--judge',type=Path,default=ROOT/'eval/judge.yaml')
     execute.add_argument('--reports',type=Path,default=ROOT/'eval/reports')
     execute.add_argument('--mock',action='store_true',help='explicit deterministic synthetic regression, no external API')
+    execute.add_argument('--no-judge',action='store_true',help='skip model scoring without changing ingestion or QA')
     for name in ('compare','review','calibrate'):
         command = sub.add_parser(name)
         command.add_argument('run_id')
@@ -37,6 +38,9 @@ def main():
             command.add_argument('other_run_id')
         elif name == 'review':
             command.add_argument('review_file',type=Path)
+        elif name == 'calibrate':
+            command.add_argument('--also-run',action='append',default=[],metavar='RUN_ID',
+                                 help='require the threshold to meet the false-refusal limit in this run too')
         command.add_argument('--output',type=Path,required=True)
     args = parser.parse_args()
     if args.command == 'prepare':
@@ -49,10 +53,13 @@ def main():
             settings = replace(settings,embedding_model='mock-embedding',rerank_model='mock-rerank',
                                llm_model='mock-generation',rewrite_model='mock-rewrite',sufficiency_model='mock-sufficiency')
         snapshot = load_config(args.config,settings=settings)
-        clients = judge_client = None
+        clients = judge_client = config = None
         if args.mock:
-            from app.evaluation.mock import Client,Providers
-            clients,judge_client = Providers(settings.embedding_dim),Client('mock-judge')
+            from app.evaluation.mock import Providers
+            clients = Providers(settings.embedding_dim)
+        if args.mock and not args.no_judge:
+            from app.evaluation.mock import Client
+            judge_client = Client('mock-judge')
             # Keep actual prompt text/version in hash while making model provenance explicit.
             import hashlib
             from app.core.config import normalize
@@ -60,12 +67,13 @@ def main():
             config['model'] = 'mock-judge'
             canonical = json.dumps(normalize(config),sort_keys=True,separators=(',',':'),ensure_ascii=False,allow_nan=False)
             config['hash'] = hashlib.sha256(canonical.encode()).hexdigest()
-        else:
+        elif not args.no_judge:
             config = judge.load_judge(args.judge,snapshot.content['generation']['model'])
         if args.manifest == ROOT/'eval/corpus.json' and not (ROOT/'eval/corpus').exists():
             corpus.prepare()
         result = run(connect,snapshot,manifest_path=args.manifest,cases_path=args.cases,
-                     judge_config=config,clients=clients,judge_client=judge_client,reports_dir=args.reports)
+                     judge_config=config,clients=clients,judge_client=judge_client,reports_dir=args.reports,
+                     no_judge=args.no_judge)
         print('run_'+result['id'])
         return
     def get_run(value):
@@ -93,15 +101,17 @@ def main():
         write_report(result,args.output.parent)
         dump(args.output,rating)
     elif args.command == 'calibrate':
-        proposal,evidence = calibrate(result,snapshot)
+        additional = [get_run(run_id)[0] for run_id in args.also_run]
+        proposal,evidence = calibrate(result,snapshot,additional_runs=additional)
         # A new YAML file plus immutable DB snapshot. No existing business config is changed.
-        if args.output.exists():
+        evidence_path = args.output.with_suffix('.calibration.json')
+        if args.output.exists() or evidence_path.exists():
             raise ValueError('Calibration output already exists; choose a new path')
         args.output.parent.mkdir(parents=True,exist_ok=True)
         args.output.write_text(yaml.safe_dump(proposal.content,allow_unicode=True,sort_keys=False),encoding='utf-8')
         with connect() as conn:
             proposal.save(conn)
-        dump(args.output.with_suffix('.calibration.json'),dict(evidence,config_id=proposal.id))
+        dump(evidence_path,dict(evidence,config_id=proposal.id))
         print(proposal.id)
 
 
