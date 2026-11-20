@@ -1,0 +1,64 @@
+# M7 真实对照专用。与历史基线一样走 M3–M5 常规链路。
+name: quality-fts-rrf-eval-v1
+parse:
+  strategy: pymupdf-2col-v2
+  include_references: false
+  quality:
+    max_empty_page_ratio: 0.2
+    max_garbled_ratio: 0.05
+    min_total_chars: 2000
+chunk:
+  strategy: struct-v1
+  tokenizer: estimate-v1
+  max_tokens: 512
+  overlap_tokens: 64
+  min_section_tokens: 50
+  embed_with_heading: true
+embedding:
+  provider: openai-compatible
+  model: ${EMBEDDING_MODEL}
+  dim: ${EMBEDDING_DIM}
+retrieval:
+  strategy: fts-rrf-v1
+  rrf_k: 60
+  top_n: 30
+  rerank:
+    enabled: true
+    provider: rerank-compatible
+    model: ${RERANK_MODEL}
+    top_k: 6
+  context_token_budget: 3000
+  context_count_strategy: cjk1-other-quarter-v1
+  exact_scan_max_chunks: 5000
+  ef_search_multiplier: 4
+  dedup_overlap_ratio: 0.5
+generation:
+  provider: openai-compatible
+  model: ${LLM_MODEL}
+  temperature: 0.2
+  max_output_tokens: 1024
+rewrite:
+  provider: openai-compatible
+  model: ${REWRITE_MODEL}
+  temperature: 0
+  max_output_tokens: 200
+sufficiency:
+  provider: openai-compatible
+  model: ${SUFFICIENCY_MODEL}
+  temperature: 0
+  max_output_tokens: 512
+history:
+  max_turns: 4
+  token_budget: 1000
+  assistant_max_tokens: 300
+  recent_document_turns: 4
+  count_strategy: cjk1-other-quarter-v1
+refusal:
+  rerank_score_threshold: 0.1
+  llm_sufficiency_check: true
+agent:
+  enabled: false
+prompts:
+  answer: answer-v1
+  rewrite: rewrite-v1
+  sufficiency: sufficiency-v1

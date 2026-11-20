@@ -67,13 +67,19 @@ def _save_case(conn, case):
 
 def run(connect, snapshot, *, manifest_path=ROOT/'eval/corpus.json',
         cases_path=ROOT/'eval/cases.jsonl', judge_config=None, clients=None,
-        judge_client=None, reports_dir=ROOT/'eval/reports', store=None):
+        judge_client=None, reports_dir=ROOT/'eval/reports', store=None, no_judge=False):
     from app.api.qa import Providers
     clients = clients or Providers()
-    judge_config = judge_config or judge.load_judge(ROOT/'eval/judge.yaml', snapshot.content['generation']['model'])
-    judge._validate_config(judge_config)
-    if judge_config['model'].casefold() == snapshot.content['generation']['model'].casefold():
-        raise ValueError('Judge model must differ from generation model')
+    if no_judge:
+        judge_config = {'status': 'skipped'}
+    else:
+        generation_model = snapshot.content['generation']['model']
+        judge_config = judge_config or judge.load_judge(ROOT/'eval/judge.yaml', generation_model)
+        judge._validate_config(judge_config)
+        if judge_config['model'].casefold() == generation_model.casefold():
+            if not judge_config.get('independence_waived') and not judge._allow_same_model():
+                raise ValueError('Judge model must differ from generation model')
+            judge_config = {**judge_config, 'independence_waived': True}
     # Fail before writing any business data on corrupt corpus or invalid samples.
     papers, cases = corpus.validate(Path(manifest_path), Path(cases_path))
     cases_hash = hashlib.sha256(Path(cases_path).read_bytes()).hexdigest()
@@ -81,7 +87,7 @@ def run(connect, snapshot, *, manifest_path=ROOT/'eval/corpus.json',
     started = datetime.now(timezone.utc)
     clock = perf_counter()
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
-    dirty = bool(subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT, text=True).strip())
+    dirty = bool(subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT).strip())
     manifest = json.loads(Path(manifest_path).read_text(encoding='utf-8'))
     with connect() as conn:
         snapshot.save(conn)
@@ -129,23 +135,28 @@ def run(connect, snapshot, *, manifest_path=ROOT/'eval/corpus.json',
         record['config'] = snapshot.content
         error = None
         judgment = None
-        try:
-            judge_case = dict(original, document_titles={p['id']:p['title'] for p in papers})
-            judgment = judge.judge_case(judge_case,record.get('answer') or '',judge_config,client=judge_client)
-        except Exception:
-            # Provider payloads/errors may include model input; never persist exception text.
-            error = 'judge_failed'
+        if not no_judge:
+            try:
+                judge_case = dict(original, document_titles={p['id']:p['title'] for p in papers})
+                judgment = judge.judge_case(judge_case,record.get('answer') or '',judge_config,client=judge_client)
+            except Exception:
+                # Provider payloads/errors may include model input; never persist exception text.
+                error = 'judge_failed'
         scores = metrics.score_case(case,record,chunks,judgment or {})
         results.append({'case_id':case['id'],'type':case['type'],'answerable':case['answerable'],
             'case':original,'qa_record_id':record['id'],'record':record,'judgment':judgment,
             'scores':scores,'first_delta_ms':first_delta_ms,'error':error or record.get('error')})
     summary = metrics.aggregate(results)
+    human_review = {'status': 'skipped', 'sample_ids': []} if no_judge else {
+        'status': 'pending', 'sample_ids': random.SystemRandom().sample([r['case_id'] for r in results], 10),
+    }
     summary.update({'failed_cases':sum(bool(r['error']) for r in results),
         'judge_failed_cases':sum(r['error']=='judge_failed' for r in results),
+        'judge_skipped_cases':len(results) if no_judge else 0,
         'duration_seconds':perf_counter()-clock,'within_15_minutes':perf_counter()-clock < 900,
         'kb_id':str(kb_id),'corpus_kind':manifest['kind'],'code_dirty':dirty,
         'corpus_hashes':{p['id']:p['file_hash'] for p in papers},
-        'human_review':{'status':'pending','sample_ids':random.SystemRandom().sample([r['case_id'] for r in results],10)}})
+        'human_review':human_review})
     run_data = json_data({'id':str(run_id),'config_id':snapshot.id,'git_commit':commit,'cases_hash':cases_hash,
         'judge_config':judge_config,'started_at':started,'finished_at':datetime.now(timezone.utc),
         'results':results,'summary':summary,'config':snapshot.content})

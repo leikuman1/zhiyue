@@ -16,14 +16,14 @@
 - 所有业务参数、解析后的模型名/维度、引用 Prompt 均参与 config_id；快照不可修改。
 - 不用 LangChain；模型调用只走 providers，超时/429/5xx 最多额外重试 3 次。
 - 入库 Worker：`uv run python -m app.worker`（默认一个；其他终端同命令可启动更多）。
-- M2 默认策略 `pymupdf-2col-v1` / `struct-v1`，计数器 `estimate-v1`；历史 M1 快照仍支持重跑。
+- M2 默认策略 `pymupdf-2col-v2` / `struct-v1`，计数器 `estimate-v1`；历史 M1 及 M2 v1 快照仍支持重跑，已有文档可用新配置重建。
 - M2 验收：`uv run pytest tests/test_m2_acceptance.py -q`；合成 PDF 仅验证布局回归，真实论文质量待补。
 - M2 扫描件不做 OCR，存为 low_quality；已有当前版本保持可用，手填标题不覆盖。
 - 无引用文件：`uv run python -m app.ingest.cleanup` 只列出；停止 API/Worker 后加 `--delete` 清理。
 - 软删除保留已引用文件、片段和批次记录；物理清理策略待定。
 - M3 最小问答界面：`/qa`；问答接口支持 JSON / SSE，`final` 替换已流出的全文以修正引用。
 - M3 验收：`uv run pytest tests/test_m3_acceptance.py -q`；10 篇 / 20 问为合成回归，真实论文人工质量验收待补。
-- M3 默认纯向量 30 / Rerank 6 / 上下文 3000，语言跟随提问；引用仅提供片段预览。
+- M3 默认 PostgreSQL 全文排序 + 向量 RRF 混合召回 30 / Rerank 6 / 上下文 3000，语言跟随提问；引用仅提供片段预览。历史快照未设检索策略时用纯向量。
 - M4：`REWRITE_MODEL` 单独选模型，复用 LLM 连接；旧 .env 未设时回退 LLM_MODEL；首轮不改写。
 - M4 验收：`uv run pytest tests/test_m4_acceptance.py -q`；15 段合成多轮回归，真实人工质量验收待补。
 - M4 人工评测：`uv run python tests/manual_m4.py --run data/m4-review.json`；填写 ratings 后以 `--score` 校验阈值。

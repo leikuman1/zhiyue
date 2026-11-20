@@ -76,3 +76,43 @@ def test_calibration_uses_highest_boundary_with_at_most_ten_percent_false_refusa
     assert evidence['selected']['false_refusal_rate'] == .1
     assert evidence['selected']['unanswerable_refusal_rate'] == .5
     assert evidence['before']['false_refusal_rate'] == 0
+
+
+def test_calibration_uses_worst_run_constraint_even_when_pooled_rate_passes():
+    first = example()
+    second = deepcopy(first)
+    second['id'] = 'run-two'
+    template = first['results'][0]
+    for run, low_scores in ((first, [.5, .6]), (second, [])):
+        run['results'] = [run['results'][1]]
+        for index, score in enumerate(low_scores + [.8] * (10 - len(low_scores))):
+            row = deepcopy(template)
+            row['case_id'] = f'case_yes_{index}'
+            row['record']['reranked'][0]['score'] = score
+            run['results'].append(row)
+    snapshot = ConfigSnapshot('cfg-source', template['record']['config'], {})
+    _, single = calibrate(second, snapshot)
+    proposal, combined = calibrate(first, snapshot, additional_runs=[second])
+    assert single['selected']['threshold'] == .8
+    assert proposal.content['refusal']['rerank_score_threshold'] == .6
+    assert combined['source_run_ids'] == ['run-one', 'run-two']
+    assert combined['eligible_by_run']['run-one'] == {'answerable': 10, 'unanswerable': 1}
+    assert combined['selected']['by_run']['run-one']['false_refusal_rate'] == .1
+    assert combined['selected']['by_run']['run-two']['false_refusal_rate'] == 0
+    assert combined['trials'][-1]['false_refusal_rate'] == .1
+    assert combined['trials'][-1]['by_run']['run-one']['false_refusal_rate'] == .2
+
+
+@pytest.mark.parametrize('field, value, message', [
+    ('config_id', 'other-config', 'snapshot'),
+    ('cases_hash', 'other-cases', 'cases_hash'),
+    ('summary', {'corpus_kind': 'synthetic', 'corpus_hashes': {'paper': 'b'}}, 'corpus'),
+    ('id', 'run-one', 'distinct'),
+])
+def test_calibration_rejects_incompatible_second_run(field, value, message):
+    first = example()
+    second = dict(deepcopy(first), id='run-two')
+    second[field] = value
+    snapshot = ConfigSnapshot('cfg-source', first['results'][0]['record']['config'], {})
+    with pytest.raises(ValueError, match=message):
+        calibrate(first, snapshot, additional_runs=[second])

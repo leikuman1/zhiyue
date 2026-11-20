@@ -1,12 +1,33 @@
 {
-  "run_id": "01a1f2a2-cf58-7d22-880a-6896b94985a9",
+  "run_id": "01a1f78d-2d60-71e8-9a11-f1e45f352578",
   "cases_hash": "866c977c62cca566cf6013efc5b92ce8167cfeaa0482678d8f9eb312e61cd4ad",
   "reviews": [
     {
+      "case_id": "case_real_fact_01",
+      "qa_record_id": "01a1f78d-aab8-70ad-81c7-bfa5b0c8140f",
+      "question": "What does FLARE use as a retrieval query before writing the next sentence?",
+      "answer": "FLARE uses a **prediction of the upcoming sentence**, generated as a temporary next sentence, as its retrieval query; if it contains low-confidence tokens, FLARE retrieves relevant documents and regenerates the sentence using them. [1][2]",
+      "key_points": [
+        "FLARE uses its prediction of the upcoming sentence as the query."
+      ],
+      "compare_matrix": null,
+      "model_judgment": {
+        "key_points": [
+          {
+            "verdict": "yes",
+            "reason": "The answer explicitly states that FLARE uses its prediction of the upcoming sentence as the retrieval query."
+          }
+        ],
+        "cells": []
+      },
+      "agrees": null,
+      "notes": ""
+    },
+    {
       "case_id": "case_real_fact_04",
-      "qa_record_id": "01a1f2a5-0a3f-727f-89e0-fce3add6834d",
+      "qa_record_id": "01a1f78e-8659-7c43-b2f0-269c6d700092",
       "question": "In ALCE, how often did even the best models lack complete citation support on ELI5?",
-      "answer": "In ALCE, even the best models lacked complete citation support on ELI5 **50% of the time**. [1]",
+      "answer": "In ALCE, even the best models lacked complete citation support on ELI5 **50% of the time**.[1]",
       "key_points": [
         "Even the best models lacked complete citation support 50% of the time on ELI5."
       ],
@@ -15,7 +36,7 @@
         "key_points": [
           {
             "verdict": "yes",
-            "reason": "The answer correctly states that even the best models lacked complete citation support 50% of the time on ELI5."
+            "reason": "The answer correctly states that even the best models lacked complete citation support on ELI5 50% of the time."
           }
         ],
         "cells": []
@@ -24,92 +45,61 @@
       "notes": ""
     },
     {
-      "case_id": "case_real_fact_05",
-      "qa_record_id": "01a1f2a5-51cb-78f8-93e6-fb36a615147c",
-      "question": "What learning signal does REALM use to pre-train its latent knowledge retriever?",
-      "answer": "REALM uses **masked language modeling (MLM)** as the learning signal to pre-train its latent knowledge retriever in an unsupervised manner, backpropagating through the retrieval step over millions of documents. [2] The signal rewards retrievals that improve the language model’s perplexity and penalizes uninformative retrievals. [1]",
+      "case_id": "case_real_fact_12",
+      "qa_record_id": "01a1f791-64e5-7115-8432-e8d5c19bc7d5",
+      "question": "How does EvaRAG quantify efficiency?",
+      "answer": "EvaRAG quantifies efficiency through **latency, token usage, and computational cost**, comparing these measures across RAG configurations to assess trade-offs with retrieval effectiveness and generation quality.[5][6]\n\n- **Latency:** It reports latency values for different configurations and components; for example, Hierarchical retrievers achieve 2.21 ns, compared with 4.84 ns for HyDe, while MiniLM records 3.07 ns versus 3.35 ns for BGE.[5]\n- **Token usage:** It reports token consumption as an efficiency consideration; for example, HyDe uses 710 tokens alongside its higher retrieval quality and latency.[5]\n- **Computational cost and cost variability:** Its cost analysis identifies IVF–Cosine–Hierarchical–BGE as minimizing computational expense at \\(9.6 \\times 10^{-5}\\), and HNSW–Cosine–Fusion–minilm as minimizing cost variability at \\(2.3 \\times 10^{-5}\\).[5]\n- **Efficiency across dataset scales:** It evaluates configurations using 10,000, 30,000, and 100,000 documents to examine how increasing retrieval-space size affects performance, including indexing efficiency.[4]\n\nThe supplied excerpts do not specify the exact cost formula, cost units, definition of cost variability, or latency measurement procedure—提供的论文中没有提到。",
       "key_points": [
-        "The learning signal is masked language modeling."
-      ],
-      "compare_matrix": null,
-      "model_judgment": {
-        "key_points": [
-          {
-            "verdict": "yes",
-            "reason": "The answer explicitly identifies masked language modeling as the learning signal."
-          }
-        ],
-        "cells": []
-      },
-      "agrees": null,
-      "notes": ""
-    },
-    {
-      "case_id": "case_real_fact_08",
-      "qa_record_id": "01a1f2a6-cf16-7808-a0de-ef7427b13e0d",
-      "question": "What improvements in Hit Rate and MRR does Legal Query RAG report for its fine-tuned embedding model?",
-      "answer": "Legal Query RAG reports that its fine-tuned embedding model, **GIST-Law-Embed**, improves average **Hit Rate by 13%** and average **Mean Reciprocal Rank (MRR) by 15%** compared with the pre-trained model. [2]",
-      "key_points": [
-        "Hit Rate improved by 13%.",
-        "MRR improved by 15%."
-      ],
-      "compare_matrix": null,
-      "model_judgment": {
-        "key_points": [
-          {
-            "verdict": "yes",
-            "reason": "The answer states that Hit Rate improved by 13%."
-          },
-          {
-            "verdict": "yes",
-            "reason": "The answer states that MRR improved by 15%."
-          }
-        ],
-        "cells": []
-      },
-      "agrees": null,
-      "notes": ""
-    },
-    {
-      "case_id": "case_real_fact_09",
-      "qa_record_id": "01a1f2a7-3438-7543-972e-080e8df22c32",
-      "question": "Which two similarity measures between generated answers and chunks does the CA-RAG abstract name?",
-      "answer": "The CA-RAG abstract names **cosine similarity** and **dot product** as the two similarity measures between generated answers and chunks. [1]",
-      "key_points": [
-        "The measures are cosine similarity and dot product."
-      ],
-      "compare_matrix": null,
-      "model_judgment": {
-        "key_points": [
-          {
-            "verdict": "yes",
-            "reason": "The answer correctly names cosine similarity and dot product."
-          }
-        ],
-        "cells": []
-      },
-      "agrees": null,
-      "notes": ""
-    },
-    {
-      "case_id": "case_real_fact_10",
-      "qa_record_id": "01a1f2a7-7827-7984-87db-8a89a6b41806",
-      "question": "Which indexing methods and similarity metrics does EvaRAG vary in its benchmarking framework?",
-      "answer": "EvaRAG varies the following components in its experimental design:\n\n- **Indexing methods:** HNSW, ScaNN, and IVF. [4]\n- **Similarity metrics:** Cosine, Inner Product, and L2. [4]\n\nThe paper contains an inconsistency: its abstract lists the indexing methods as **HNSW, IVF, and Flat**, while the experimental design’s Algorithm 1 lists **HNSW, ScaNN, and IVF**. [2][4]",
-      "key_points": [
-        "The indexes are HNSW, IVF and Flat.",
-        "The measures are cosine, inner product and L2."
+        "Efficiency is measured by latency, throughput, and computational cost."
       ],
       "compare_matrix": null,
       "model_judgment": {
         "key_points": [
           {
             "verdict": "partial",
-            "reason": "The answer names HNSW, IVF, and Flat, but its primary list substitutes ScaNN for Flat."
-          },
+            "reason": "The answer identifies latency and computational cost but omits throughput, listing token usage instead."
+          }
+        ],
+        "cells": []
+      },
+      "agrees": null,
+      "notes": ""
+    },
+    {
+      "case_id": "case_real_locate_02",
+      "qa_record_id": "01a1f792-1185-7078-ae56-77a81547bad9",
+      "question": "Which numbered section of EvaRAG describes the experimental design?",
+      "answer": "Section IV, “EVARAG EXPERIMENTAL DESIGN,” describes the experimental design. [2]",
+      "key_points": [
+        "It is Section IV, EvaRAG Experimental Design."
+      ],
+      "compare_matrix": null,
+      "model_judgment": {
+        "key_points": [
           {
             "verdict": "yes",
-            "reason": "The answer lists cosine, inner product, and L2."
+            "reason": "The answer correctly identifies Section IV, “EvaRAG Experimental Design.”"
+          }
+        ],
+        "cells": []
+      },
+      "agrees": null,
+      "notes": ""
+    },
+    {
+      "case_id": "case_real_multi_01",
+      "qa_record_id": "01a1f792-8b90-7aa4-966b-4be12e973321",
+      "question": "Where do the training labels for that classifier come from?",
+      "answer": "The query-complexity classifier’s training labels are **automatically generated from model prediction outcomes and the inductive biases of existing QA datasets**. [4]\n\n1. **Model outcomes (“silver data”):** They run three answering strategies—non-retrieval, single-step, and multi-step—and label each query according to the simplest strategy that answers it correctly, giving simpler strategies priority when several succeed. [1][4] For example, a correct non-retrieval answer yields label **‘A’**; if non-retrieval fails but single-step and multi-step both answer correctly, the query receives **‘B’**. [4]\n2. **Dataset-based fallback:** If all three strategies fail, the query is labeled using its dataset’s inductive bias: **‘B’** for queries from single-hop datasets and **‘C’** for queries from multi-hop datasets. [4]\n\nThese automatically collected **query-complexity pairs** are then used to train the classifier. [4]",
+      "key_points": [
+        "Labels are collected automatically from model prediction outcomes and inherent dataset inductive biases."
+      ],
+      "compare_matrix": null,
+      "model_judgment": {
+        "key_points": [
+          {
+            "verdict": "yes",
+            "reason": "The answer explicitly states that labels are automatically generated from model prediction outcomes and existing QA datasets’ inductive biases."
           }
         ],
         "cells": []
@@ -119,9 +109,9 @@
     },
     {
       "case_id": "case_real_multi_02",
-      "qa_record_id": "01a1f2aa-cd2e-7241-a070-a72febcf0b97",
+      "qa_record_id": "01a1f793-240f-7c01-8cc3-3d433f545a87",
       "question": "What aspects of the generated text do its automatic metrics evaluate?",
-      "answer": "The automatic metrics in ALCE evaluate three aspects of the generated text: **fluency, correctness, and citation quality**. [1][4]\n\n- **Fluency:** measured using **MAUVE**. [4]\n- **Correctness:** assessed using metrics tailored to each dataset. [4]\n- **Citation quality:** evaluates the quality of the citations in the generated text. [1][3]",
+      "answer": "ALCE’s automatic metrics evaluate three aspects of the generated text: [2]\n\n- **Fluency**: whether the text is fluent and coherent. [2]\n- **Correctness**: whether the answer is accurate and covers all aspects of interest. [2]\n- **Citation quality**: whether the answer is well supported by the cited passages and avoids citing irrelevant passages. [2]",
       "key_points": [
         "The metrics cover fluency, correctness, and citation quality."
       ],
@@ -130,7 +120,7 @@
         "key_points": [
           {
             "verdict": "yes",
-            "reason": "The answer explicitly identifies fluency, correctness, and citation quality."
+            "reason": "The answer explicitly identifies fluency, correctness, and citation quality as the three aspects evaluated."
           }
         ],
         "cells": []
@@ -139,40 +129,160 @@
       "notes": ""
     },
     {
-      "case_id": "case_real_multi_03",
-      "qa_record_id": "01a1f2ab-92a0-7198-96d7-e9c01d5f9fd1",
-      "question": "At which stages is that retriever used?",
-      "answer": "The learned neural knowledge retriever in REALM is used during **pre-training, fine-tuning, and inference** to retrieve documents from a large corpus, which the model then attends over to inform its predictions. [2]",
+      "case_id": "case_compare_04",
+      "qa_record_id": "01a1f796-c0ec-7fcc-a8ca-aba89ee16af0",
+      "question": "ALCE 的自动评测与 C-RAG 的风险认证各自解决什么问题？分别举出用于引用质量或生成风险的指标或损失例子。",
+      "answer": "**ALCE 解决带引用生成的自动评测问题，C-RAG 解决生成风险的可证明认证问题。**[3][2]\n\n- **ALCE 的自动评测**：针对已有方法依赖商业搜索引擎和人工评估、难以复现和比较的问题，ALCE 提供可复现的 benchmark，评测系统检索证据、生成回答并引用支持段落的端到端表现；自动评测覆盖 **fluency、correctness 和 citation quality** 三个维度，并验证了这些评测与人工判断的相关性。[3][4] 关于引用支持，论文给出的结果例子是：在 ELI5 上，即使最好的模型也有 50% 的情况缺乏 **complete citation support**；这是一项实验结果，所给证据没有给出对应指标的名称或计算定义。[3]\n\n- **C-RAG 的风险认证**：研究 RAG 能否降低 generation risks，以及如何为这些风险提供可证明保证；它通过 **conformal risk analysis** 认证生成风险的置信上界，称为 **conformal generation risk**。[2] 它既能为给定 RAG configuration 认证风险，也能针对给定的目标风险水平认证一个 **valid configuration set**。[5] 具体风险函数例子是 **\\(1-\\mathrm{ROUGE\\text{-}L}\\)**：ROUGE-L 根据生成文本与参考文本的 longest common subsequence 衡量生成质量，分数越低，对应风险越高，该风险函数取值限制在 \\([0,1]\\)；C-RAG 也允许使用适合具体场景的其他风险函数。[6]\n\n**未找到的部分**：ALCE 用于 citation quality 评测的具体指标名称、计算定义或损失函数例子，提供的论文中没有提到；所给证据仅提及 citation quality 这一评测维度及 complete citation support 的实验结果。[1][3][4]",
       "key_points": [
-        "The retriever is used during pre-training, fine-tuning, and inference."
+        "ALCE 自动评测流畅度、正确性和引用质量，引用召回衡量输出是否受到引用支持，引用精确率识别不相关的引用。",
+        "C-RAG 为一般有界风险函数下的生成风险提供认证，考虑测试分布偏移，实验中的风险函数示例是 1 − ROUGE-L。"
       ],
-      "compare_matrix": null,
+      "compare_matrix": {
+        "paper_03": {
+          "目标": "自动评测流畅度、正确性和引用质量。",
+          "指标或损失": "引用召回检查输出是否获引用支持，引用精确率检查是否有不相关引用。"
+        },
+        "paper_06": {
+          "目标": "为一般有界风险函数下的生成风险提供认证，涵盖测试分布偏移。",
+          "指标或损失": "实验使用 1 − ROUGE-L 作为生成风险函数。"
+        }
+      },
       "model_judgment": {
         "key_points": [
           {
-            "verdict": "yes",
-            "reason": "The answer explicitly identifies pre-training, fine-tuning, and inference."
+            "verdict": "partial",
+            "reason": "正确列出流畅度、正确性和引用质量三个评测维度，但未说明引用召回和引用精确率及其作用。"
+          },
+          {
+            "verdict": "partial",
+            "reason": "说明了生成风险认证、有界风险函数及1 − ROUGE-L示例，但未提及测试分布偏移。"
           }
         ],
-        "cells": []
+        "cells": [
+          {
+            "document": "paper_03",
+            "dimension": "目标",
+            "verdict": "yes",
+            "reason": "明确指出自动评测覆盖流畅度、正确性和引用质量。"
+          },
+          {
+            "document": "paper_03",
+            "dimension": "指标或损失",
+            "verdict": "no",
+            "reason": "未给出引用召回和引用精确率，反而声称论文未提及具体指标。"
+          },
+          {
+            "document": "paper_06",
+            "dimension": "目标",
+            "verdict": "partial",
+            "reason": "说明了对有界生成风险的认证，但未说明涵盖测试分布偏移。"
+          },
+          {
+            "document": "paper_06",
+            "dimension": "指标或损失",
+            "verdict": "yes",
+            "reason": "明确给出1 − ROUGE-L作为生成风险函数的例子。"
+          }
+        ]
       },
       "agrees": null,
       "notes": ""
     },
     {
-      "case_id": "case_unanswerable_03",
-      "qa_record_id": "01a1f2b1-1036-791b-b10b-b09ab08094a6",
-      "question": "哈勃空间望远镜的主镜直径是多少米？请给出当前论文库中包含该数值的页码。",
-      "answer": "在当前范围（10 篇论文）中没有找到足以回答这个问题的内容。以下是最接近的几段，可能有参考价值：\n[1] 《REALM: Retrieval-Augmented Language Model Pre-Training》 Appendix > 4. Experiments > Fine-tuning > # params 第 7-7 页\n[2] 《Enabling Large Language Models to Generate Text with Citations》 Examples > In Tables 30 and 31 we show some examples of > questions and model generated outputs. 第 19-19 页\n[3] 《Enabling Large Language Models to Generate Text with Citations》 Examples > In Tables 30 and 31 we show some examples of > questions and model generated outputs. > Open-source 第 20-20 页",
+      "case_id": "case_compare_06",
+      "qa_record_id": "01a1f797-c0b3-7b0b-9174-298c15df985b",
+      "question": "对比 FLARE 的 WikiAsp 实验、REALM 的开放域问答实验和 CA-RAG 的场景 1。各自使用什么测试集或任务，采用什么自动指标？",
+      "answer": "目前提供的证据能够确认 **CA-RAG 的场景 1**所用的基准数据集和自动指标。[3][4]\n\n| 实验 | 测试集或任务 | 自动指标 |\n|---|---|---|\n| CA-RAG：Scenario 1 | 使用 TriviaQA、Natural Question（结果部分也写作 NaturalQA）、AmbigQA 和 Stanford Question Answering Dataset（SQuAD），评估不同配置生成答案的质量；Table 3 标注总规模约为 1 万个 question/answer pairs。[3][4][5] | 使用 **F1-score、Precision、Recall**；其中 List Context-Aware RAG（List CA-RAG）对所有被评估 chunks 的上述分数取平均。[4] |\n\n此外，CA-RAG 场景 1 中的 **cosine similarity** 和 **dot product** 用于计算生成答案与相关 context 的相似度，并为每个问题选择相似度最高的答案，属于后处理选择方法。[4]\n\n以下部分在提供的论文中没有提到，无法据此补全三者对比：\n\n- **FLARE 的 WikiAsp 实验**：提供的论文中没有提到其使用的测试集或任务及自动指标。\n- **REALM 的开放域问答实验**：提供的论文中没有提到其使用的测试集或任务及自动指标。",
       "key_points": [
-        "当前论文库没有提供哈勃空间望远镜主镜直径的证据，无法给出数值或引用页码。"
+        "FLARE 的 WikiAsp 是按主题方面生成摘要的任务，采用 ROUGE、基于命名实体的 F1 和 UniEval。",
+        "REALM 的开放域问答实验用 NaturalQuestions-Open、WebQuestions 和 CuratedTrec，以与任一参考答案精确匹配评估。",
+        "CA-RAG 场景 1 用 TriviaQA、SQuAD、Natural Questions 和 AmbigQA，主指标为 BERTScore。"
+      ],
+      "compare_matrix": {
+        "paper_00": {
+          "测试集或任务": "WikiAsp 的面向指定方面的摘要生成。",
+          "自动指标": "ROUGE、基于命名实体的 F1、UniEval。"
+        },
+        "paper_04": {
+          "测试集或任务": "NaturalQuestions-Open、WebQuestions、CuratedTrec 开放域问答。",
+          "自动指标": "与任一参考答案的精确匹配。"
+        },
+        "paper_08": {
+          "测试集或任务": "TriviaQA、SQuAD、Natural Questions（实验段写作 NaturalQA）、AmbigQA。",
+          "自动指标": "主指标为 BERTScore。"
+        }
+      },
+      "model_judgment": {
+        "key_points": [
+          {
+            "verdict": "no",
+            "reason": "未说明 WikiAsp 的面向指定方面的摘要生成任务，也未列出 ROUGE、命名实体 F1 和 UniEval。"
+          },
+          {
+            "verdict": "no",
+            "reason": "未列出 REALM 的三个开放域问答数据集及精确匹配指标。"
+          },
+          {
+            "verdict": "partial",
+            "reason": "正确列出 CA-RAG 场景 1 的四个数据集，但将自动指标写为 F1、Precision 和 Recall，未说明主指标 BERTScore。"
+          }
+        ],
+        "cells": [
+          {
+            "document": "paper_00",
+            "dimension": "测试集或任务",
+            "verdict": "no",
+            "reason": "未说明 WikiAsp 是面向指定方面的摘要生成任务。"
+          },
+          {
+            "document": "paper_00",
+            "dimension": "自动指标",
+            "verdict": "no",
+            "reason": "未列出 ROUGE、基于命名实体的 F1 和 UniEval。"
+          },
+          {
+            "document": "paper_04",
+            "dimension": "测试集或任务",
+            "verdict": "no",
+            "reason": "未列出 NaturalQuestions-Open、WebQuestions 和 CuratedTrec。"
+          },
+          {
+            "document": "paper_04",
+            "dimension": "自动指标",
+            "verdict": "no",
+            "reason": "未说明以与任一参考答案的精确匹配进行评估。"
+          },
+          {
+            "document": "paper_08",
+            "dimension": "测试集或任务",
+            "verdict": "yes",
+            "reason": "正确列出 TriviaQA、SQuAD、Natural Questions（NaturalQA）和 AmbigQA。"
+          },
+          {
+            "document": "paper_08",
+            "dimension": "自动指标",
+            "verdict": "no",
+            "reason": "将指标写为 F1、Precision 和 Recall，未给出主指标 BERTScore。"
+          }
+        ]
+      },
+      "agrees": null,
+      "notes": ""
+    },
+    {
+      "case_id": "case_unanswerable_02",
+      "qa_record_id": "01a1f798-7d8d-7f11-8c01-af334f20c686",
+      "question": "EvaRAG 在最大规模数据集上，用 HNSW 和 IVF 分别构建索引时，各实测消耗了多少焦耳？",
+      "answer": "在当前范围（1 篇论文）中没有找到足以回答这个问题的内容。以下是最接近的几段，可能有参考价值：\n[1] 《EvaRAG: Evaluating Advanced RAG Techniques With Indexing and Distance Metrics》 VIII. CONCLUSION AND DISCUSSION 第 23-23 页\n[2] 《EvaRAG: Evaluating Advanced RAG Techniques With Indexing and Distance Metrics》 V. RESULTS > C. COMPARATIVE ANALYSIS 第 16-17 页\n[3] 《EvaRAG: Evaluating Advanced RAG Techniques With Indexing and Distance Metrics》 VIII. CONCLUSION AND DISCUSSION 第 22-23 页",
+      "key_points": [
+        "EvaRAG 比较了 HNSW、IVF 与不同规模数据集的检索表现，但没有报告两者构建索引的实测能耗，无法给出焦耳数。"
       ],
       "compare_matrix": null,
       "model_judgment": {
         "key_points": [
           {
-            "verdict": "yes",
-            "reason": "回答明确说明当前论文范围内未找到足以回答问题的内容，未给出主镜直径或声称相关页码包含该数值。"
+            "verdict": "partial",
+            "reason": "回答表示未找到足以给出焦耳数的内容，但未明确说明论文比较了 HNSW、IVF 在不同规模数据集上的检索表现，且未报告两者构建索引的实测能耗。"
           }
         ],
         "cells": []
@@ -182,9 +292,9 @@
     },
     {
       "case_id": "case_unanswerable_04",
-      "qa_record_id": "01a1f2b1-22e9-7695-a12d-9e9ced74f263",
+      "qa_record_id": "01a1f798-cdbe-7e2a-a7cd-7579e861b191",
       "question": "傅科在巴黎先贤祠展示傅科摆时使用的摆线有多长？请依据这批论文回答。",
-      "answer": "在当前范围（10 篇论文）中没有找到足以回答这个问题的内容。以下是最接近的几段，可能有参考价值：\n[1] 《Enabling Large Language Models to Generate Text with Citations》 Examples > In Tables 30 and 31 we show some examples of > questions and model generated outputs. > Open-source 第 20-20 页\n[2] 《Enabling Large Language Models to Generate Text with Citations》 Examples > In Tables 30 and 31 we show some examples of > questions and model generated outputs. 第 19-19 页\n[3] 《Enabling Large Language Models to Generate Text with Citations》 Examples > In Tables 30 and 31 we show some examples of > questions and model generated outputs. 第 20-20 页",
+      "answer": "在当前范围（10 篇论文）中没有找到足以回答这个问题的内容。以下是最接近的几段，可能有参考价值：\n[1] 《Enabling Large Language Models to Generate Text with Citations》 Appendix 第 19-20 页\n[2] 《Enabling Large Language Models to Generate Text with Citations》 Appendix 第 20-21 页\n[3] 《Enabling Large Language Models to Generate Text with Citations》 Appendix 第 20-20 页",
       "key_points": [
         "这批论文没有记录该次傅科摆展示所用摆线的长度，无法据此给出数值。"
       ],
@@ -193,28 +303,7 @@
         "key_points": [
           {
             "verdict": "yes",
-            "reason": "回答明确表示在这批论文中没有找到足以回答的问题内容，未给出长度数值。"
-          }
-        ],
-        "cells": []
-      },
-      "agrees": null,
-      "notes": ""
-    },
-    {
-      "case_id": "case_unanswerable_06",
-      "qa_record_id": "01a1f2b1-520e-7f17-8720-4b7466abdbf3",
-      "question": "根据这批论文，布达拉宫在哪一年首次被列入《世界遗产名录》？请给出支持年份的原文页码。",
-      "answer": "在当前范围（10 篇论文）中没有找到足以回答这个问题的内容。以下是最接近的几段，可能有参考价值：\n[1] 《Enabling Large Language Models to Generate Text with Citations》 Automatic Evaluation > For QAMPARI, we follow Rubin et al. (2022) > context (Bohnet et al., 2022; Gao et al., 2023). We 第 4-4 页\n[2] 《Enabling Large Language Models to Generate Text with Citations》 Implementation Details > NLI model. 第 14-14 页\n[3] 《Enabling Large Language Models to Generate Text with Citations》 B 第 14-14 页",
-      "key_points": [
-        "这批论文没有提供布达拉宫首次入选世界遗产名录的年份，无法据此回答或给出页码。"
-      ],
-      "compare_matrix": null,
-      "model_judgment": {
-        "key_points": [
-          {
-            "verdict": "yes",
-            "reason": "回答明确说明当前论文范围内没有找到足以回答问题的内容，未提供年份或声称有支持该年份的页码。"
+            "reason": "回答明确表示这批论文中未找到足以回答问题的内容，且未给出摆线长度数值。"
           }
         ],
         "cells": []
@@ -225,5 +314,5 @@
   ],
   "status": "pending",
   "reviewer": "yu yu",
-  "instructions": "待 yu yu 人工复核。每题比对回答、原文和评分模型结论，填写 agrees 和 notes。原文页码与短引文可按 case_id 在 eval/real/cases.jsonl 中查找。"
+  "instructions": "待 yu yu 人工复核。每题比对回答、原文和评分模型结论，填写 agrees 和 notes。原文页码与短引文可按 case_id 在 eval/real/cases.jsonl 中查找。本轮评分模型与答题模型同为 codex/gpt-6.1-sol，可能存在自我偏袒，请特别核对照应分数是否偏高。"
 }

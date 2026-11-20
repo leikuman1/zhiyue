@@ -50,11 +50,19 @@ def load_judge(path, generation_model) -> dict:
     _validate_config(config)
     if not isinstance(generation_model, str) or not generation_model.strip():
         raise ValueError("Generation model is required to verify judge independence")
-    if config["model"].casefold() == generation_model.strip().casefold():
+    same_model = config["model"].casefold() == generation_model.strip().casefold()
+    if same_model and not _allow_same_model():
         raise ValueError("Judge model must differ from generation model")
     canonical = json.dumps(config, sort_keys=True, ensure_ascii=False,
                            separators=(",", ":"), allow_nan=False)
-    return {**config, "hash": hashlib.sha256(canonical.encode("utf-8")).hexdigest()}
+    result = {**config, "hash": hashlib.sha256(canonical.encode("utf-8")).hexdigest()}
+    if same_model:
+        result["independence_waived"] = True
+    return result
+
+
+def _allow_same_model() -> bool:
+    return os.getenv("JUDGE_ALLOW_SAME_MODEL", "").strip().lower() in {"1", "true", "yes"}
 
 
 def _validate_config(config):

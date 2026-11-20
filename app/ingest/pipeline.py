@@ -146,6 +146,9 @@ class FixedTokenChunker:
 
 
 def parser_for(config: dict) -> Parser:
+    if config.get("strategy") == "pymupdf-2col-v2":
+        from app.ingest.structured_v2 import TwoColumnPDFParserV2
+        return TwoColumnPDFParserV2(config)
     if config.get("strategy") == "pymupdf-2col-v1":
         from app.ingest.structured import TwoColumnPDFParser
         return TwoColumnPDFParser(config)

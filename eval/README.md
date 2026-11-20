@@ -22,7 +22,7 @@ uv run python -m app.evaluation.corpus validate data/m7-corpus.json eval/real/ca
 uv run python -m app.evaluation run --manifest data/m7-corpus.json --cases eval/real/cases.jsonl
 ```
 
-真实运行需要事先设置独立的 `JUDGE_MODEL`。校准复跑时在同一命令加 `--config configs/m7-calibrated.yaml` 或 `--config configs/m7-calibrated-v2.yaml`。两份均为实测候选配置，正式验收结果见 [M7 真实论文验收](../docs/M7-real-acceptance.md)。原始报告在本地 `eval/reports/`，其中的问答正文可能含论文原文。版本库只归档统计、逐题指标、短引文及检查过的复核表。
+评分使用现有 `LLM_*` 连接。只需额外设置与生成模型不同的 `JUDGE_MODEL`。如果暂不配置评分模型，可在同一命令加 `--no-judge`，仍然调用真实 Embedding、Rerank 和问答模型，只跳过独立评分。报告标记 `skipped`，要点覆盖率和对比格子准确率为 `null`、有效分母为 0，并跳过评分复核表。与真实基线对照时加 `--config configs/fix-quality-eval.yaml`，沿用 M3–M5 常规链路。校准复跑时在同一命令加 `--config configs/m7-calibrated.yaml` 或 `--config configs/m7-calibrated-v2.yaml`。两份均为实测候选配置，正式验收结果见 [M7 真实论文验收](../docs/M7-real-acceptance.md)。原始报告在本地 `eval/reports/`，其中的问答正文可能含论文原文。版本库只归档统计、逐题指标、短引文及检查过的复核表。
 
 逐题对比、人工复核和校准：
 
@@ -31,6 +31,8 @@ uv run python -m app.evaluation compare run_<之前UUID> run_<之后UUID> --outp
 # 打开本轮 .review.json，人工核对随机抽取的10题，填写 agrees=true/false 和 notes。
 uv run python -m app.evaluation review run_<UUID> eval/reports/run_<UUID>.review.json --output eval/reports/review-result.json
 uv run python -m app.evaluation calibrate run_<UUID> --output configs/m7-calibrated.yaml
+# 两轮使用相同配置、样本和语料时，可同时约束各轮的误拒率。
+uv run python -m app.evaluation calibrate run_<第一轮UUID> --also-run run_<第二轮UUID> --output configs/m7-calibrated-repeat.yaml
 # 对新配置再跑一轮并做逐题比较；mock 校准只能继续用 --mock。
 uv run python -m app.evaluation run --config configs/m7-calibrated.yaml --mock
 ```

@@ -9,7 +9,7 @@ import pytest
 
 from app.core.config import ConfigSnapshot,load_config
 from app.core.settings import ROOT,Settings
-from app.evaluation import corpus
+from app.evaluation import corpus, judge
 from app.evaluation.mock import Client,Providers
 from app.evaluation.reports import calibrate,compare,score_review
 from app.evaluation.runner import run
@@ -34,10 +34,12 @@ def evaluation(api,tmp_path):
     snapshot = load_config(ROOT/'configs/default.yaml',settings=settings)
     judge_config = {'model':'mock-judge','prompt_version':'judge-v1','temperature':0,
                     'max_output_tokens':3000,'prompt':'Return structured judgments.','hash':'a'*64}
-    def execute(selected=snapshot):
-        return run(connect,selected,manifest_path=manifest,judge_config=judge_config,
-                   clients=Providers(3),judge_client=Client('mock-judge'),
-                   reports_dir=tmp_path/'reports',store=LocalFileStore(tmp_path/'files'))
+    def execute(selected=snapshot, *, no_judge=False):
+        return run(connect,selected,manifest_path=manifest,
+                   judge_config=None if no_judge else judge_config,
+                   clients=Providers(3),judge_client=None if no_judge else Client('mock-judge'),
+                   reports_dir=tmp_path/'reports',store=LocalFileStore(tmp_path/'files'),
+                   no_judge=no_judge)
     return execute,snapshot,connect,tmp_path
 
 
@@ -102,3 +104,39 @@ def test_review_rejects_tampered_or_duplicate_rows(evaluation):
     review['reviews'][0]['model_judgment'] = {'key_points':[],'cells':[]}
     with pytest.raises(ValueError,match='altered'):
         score_review(result,review)
+
+
+def test_no_judge_persists_unscored_metrics_without_model_or_review(evaluation, monkeypatch):
+    execute, snapshot, connect, tmp_path = evaluation
+    monkeypatch.delenv('JUDGE_MODEL', raising=False)
+
+    def unexpected_judge(*args, **kwargs):
+        pytest.fail('No-judge mode must bypass the judge configuration and client')
+
+    monkeypatch.setattr(judge, 'load_judge', unexpected_judge)
+    monkeypatch.setattr(judge, '_validate_config', unexpected_judge)
+    monkeypatch.setattr(judge, 'judge_case', unexpected_judge)
+    monkeypatch.setattr(judge.LLMClient, 'from_env', unexpected_judge)
+    result = execute(no_judge=True)
+    assert result['judge_config'] == {'status': 'skipped'}
+    assert result['summary']['judge_skipped_cases'] == 30
+    assert result['summary']['judge_failed_cases'] == result['summary']['failed_cases'] == 0
+    assert result['summary']['human_review'] == {'status': 'skipped', 'sample_ids': []}
+    assert result['summary']['score_counts']['recall_at_30'] == 24
+    for metric in ('coverage', 'cell_accuracy'):
+        assert result['summary']['scores'][metric] is None
+        assert result['summary']['score_counts'][metric] == 0
+        assert all(row['scores'][metric] is None for row in result['results'])
+    assert all(row['judgment'] is None and row['qa_record_id'] for row in result['results'])
+    reports = tmp_path / 'reports'
+    report = reports / f'run_{result["id"]}'
+    with connect() as conn:
+        saved = conn.execute('SELECT judge_config, summary FROM eval_run WHERE id=%s',
+                             (result['id'],)).fetchone()
+    assert saved['judge_config'] == result['judge_config']
+    assert saved['summary']['score_counts']['coverage'] == 0
+    assert 'skipped' in report.with_suffix('.md').read_text(encoding='utf-8')
+    assert not report.with_suffix('.review.json').exists()
+    with pytest.raises(ValueError, match='skipped'):
+        score_review(result, {})
+    assert calibrate(result, snapshot)[1]['eligible'] == 30
