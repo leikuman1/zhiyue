@@ -233,9 +233,21 @@ def test_load_judge_env_and_canonical_hash(tmp_path, monkeypatch):
                                     "model: j\ntemperature: false", "model: j\nprompt: ''",
                                     "model: j\nmax_output_tokens: 0", "model: j\nmax_output_tokens: true",
                                     "model: j\nsecret: hidden", "model: j\nprompt_version: ''"])
-def test_invalid_judge_config(tmp_path, text):
+def test_invalid_judge_config(tmp_path, text, monkeypatch):
+    monkeypatch.delenv("JUDGE_ALLOW_SAME_MODEL", raising=False)
     with pytest.raises(ValueError):
         judge.load_judge(write_config(tmp_path, text), "generator")
+
+
+def test_same_model_allowed_when_env_set(tmp_path, monkeypatch):
+    monkeypatch.setenv("JUDGE_ALLOW_SAME_MODEL", "1")
+    waived = judge.load_judge(write_config(tmp_path, "model: generator\nprompt: 'cafe'\n"), "generator")
+    assert waived["model"] == "generator"
+    assert waived["independence_waived"] is True
+    monkeypatch.delenv("JUDGE_ALLOW_SAME_MODEL", raising=False)
+    independent = judge.load_judge(write_config(tmp_path, "model: generator\nprompt: 'cafe'\n"), "other")
+    assert independent["hash"] == waived["hash"]
+    assert "independence_waived" not in independent
 
 
 def test_missing_env_does_not_resolve_to_empty_model(tmp_path, monkeypatch):

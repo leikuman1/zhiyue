@@ -77,7 +77,9 @@ def run(connect, snapshot, *, manifest_path=ROOT/'eval/corpus.json',
         judge_config = judge_config or judge.load_judge(ROOT/'eval/judge.yaml', generation_model)
         judge._validate_config(judge_config)
         if judge_config['model'].casefold() == generation_model.casefold():
-            raise ValueError('Judge model must differ from generation model')
+            if not judge_config.get('independence_waived') and not judge._allow_same_model():
+                raise ValueError('Judge model must differ from generation model')
+            judge_config = {**judge_config, 'independence_waived': True}
     # Fail before writing any business data on corrupt corpus or invalid samples.
     papers, cases = corpus.validate(Path(manifest_path), Path(cases_path))
     cases_hash = hashlib.sha256(Path(cases_path).read_bytes()).hexdigest()
