@@ -1,12 +1,84 @@
-# 智阅（ZhiYue）
+# 智阅（ZhiYue）— 可信学术论文检索与对比问答系统
 
-面向学术论文 PDF 的知识库问答系统。项目不依赖 LangChain，自行实现从双栏 PDF 解析、结构化切分、混合检索与重排、多轮改写与指代范围解析、证据充分性判断与拒答、多篇论文对比 Agent，到批量上传、固定样本评测与日常可观测的完整链路。
+面向学术论文 PDF 的全链路可信知识库问答与多篇对比系统。**不依赖 LangChain**，基于 **Python / FastAPI / PostgreSQL 16 + pgvector / PyMuPDF / BGE-M3 / BGE-Reranker-v2-m3** 从零实现双栏版式解析、结构化切分、混合检索与重排、多轮指代改写、可信拒答与引用核验、多篇论文对比 Agent，以及配置可复现的固定样本评测体系。
 
-当前已完成 **M0 ～ M8** 全部核心阶段开发，以及解析与混合检索质量修复（`pymupdf-2col-v2` + `fts-rrf-v1`）。总体架构与数据约定见 [docs/M0-总体约定.md](docs/M0-总体约定.md)。
+当前已完成 **M0 ～ M8** 全部阶段开发及解析/混合检索质量专项修复（`pymupdf-2col-v2` + `fts-rrf-v1`），全量自动化测试 **`480 passed / 0 failed`**（含 PostgreSQL/pgvector 临时 schema 集成测试与真实模型冒烟，2 项环境相关跳过）。
 
-> **当前边界说明**
-> - `docker-compose.yml` 目前仅编排 `pgvector/pgvector:pg16` 数据库，API 服务与入库 Worker 以本地进程运行。
-> - 合成测试与真实语料检索修复已通过验证（见 [docs/fix-quality-acceptance.md](docs/fix-quality-acceptance.md)）；真实论文评测集的人工核对、10 题评分一致率复核及正式拒答阈值校准仍待人工完成，默认拒答阈值暂保持 `0.1`。
+---
+
+## 实测评测结果与工程验收
+
+详细复现命令、原始指标 JSON 与校准分析见 [解析与混合检索质量修复验收](docs/fix-quality-acceptance.md) 与 [M7 真实论文验收](docs/M7-real-acceptance.md)。
+
+### 1. 双栏 PDF 解析质量修复（10 篇真实论文，210 页）
+
+| 检查项 | `v1` 基线 | `pymupdf-2col-v2` | 改进效果 |
+| --- | ---: | ---: | --- |
+| 版式分类（双栏 / 单栏 / 未知，共 210 页） | `104 / 19 / 87` | **`146 / 62 / 2`** | 未知版式页减少 97.7% |
+| 跨栏正文块错序（REALM 第 2 页） | `44 / 84` | **`0 / 84`** | 跨栏错序归零 |
+| 重复页眉残留片段（C-RAG / REALM / Superposition） | `58` | **`0`** | 页眉噪声归零 |
+| 参考文献漏入片段（REALM 第 9 页） | `2` | **`0`** | 参考文献误入归零 |
+| 自动标题匹配 / 单栏对照识别 | `8/10` · `6/16` | **`10/10` · `16/16`** | 全部精准识别 |
+| 十篇总片段数 | `1,268` | **`636`** | 碎片去噪收敛 49.8% |
+| 扫描件质量闸门拦截 | 0 片段 | **`low_quality`（0 片段 / 0 Embedding 耗时）** | 自动阻断低质入库 |
+
+### 2. 30 题真实论文评测（事实 / 定位 / 多轮 / 对比 / 不可答）
+
+固定 10 篇真实论文语料 + 30 题真实评测集（含 24 道可答题 + 6 道不可答题 + 5 个多轮铺垫轮次），Embedding 为 `BAAI/bge-m3`（1,024 维），Rerank 为 `BAAI/bge-reranker-v2-m3`：
+
+| 评测指标 | 纯向量基线（两轮） | 混合检索 `fts-rrf-v1` + `v2` 解析（三轮复跑） | 说明 |
+| --- | ---: | ---: | --- |
+| **Recall@30** | `87.50%`（21/24） | **`100%`（24/24）** | 三轮稳定 100% 召回 |
+| **Hit@6** | `58.33%`（14/24） | **`79.17%`（19/24）** | +20.84 pp |
+| **MRR** | `0.3576 – 0.3785` | **`0.4563 – 0.4924`** | 评分轮达 `0.4924` |
+| **M3 同口径重排命中** | `12/20`（60%） | **`17/20`（85%）** | +25 pp |
+| **不可答拒答率** | `100%`（6/6） | **`100%`（6/6）**（修复二、评分轮） | 4 题分数闸门 + 2 题充分性判定拦截 |
+| **可答误拒率** | `0%`（0/24） | **`0%`（0/24）** | 零误拒 |
+| **无引用标记率** | `0%` | **`0%`** | 全量回答强制附带原文页码引用 |
+| **自动化测试** | `441 passed` | **`480 passed / 0 failed`** | PostgreSQL/pgvector + 真实模型冒烟 |
+
+> **拒答阈值校准与边界说明**：
+> - **实测校准防过拟合结论**：已基于两轮真实评测 Rerank 分数完成阈值扫描校准（候选阈值 `0.7157` 实测复跑导致 3 道多篇对比题误拒 `12.50%`，且单靠分数仍无法拦截高分近域不可答题 `0.7618`）。因此主动保留保守分数闸门 `0.1`，由「**Rerank 分数闸门 + 独立 `SUFFICIENCY_MODEL` 三档判定 + 页码引用核验**」双层协同保障 `6/6` 拒答与 `0/24` 误拒。
+> - **当前部署与复核边界**：`docker-compose.yml` 仅编排 `pgvector/pgvector:pg16` 数据库，API 服务与入库 Worker 以本地进程运行；评分轮的 10 题随机抽样人工复核表（`data/m7-review.json`）待人工逐条终审。
+
+---
+
+## 系统架构与核心链路
+
+```mermaid
+flowchart TB
+    subgraph Ingest["异步入库与解析链路（M1 / M2 / M8）"]
+        Upload["单篇 / 批量 PDF 上传\nSHA-256 并发去重 · 流式限额"]
+        Worker["独立入库 Worker\nSELECT ... FOR UPDATE SKIP LOCKED\n租约心跳 · 卡死恢复 · 退避重试"]
+        Parser["pymupdf-2col-v2 双栏解析\n去页眉 / 滤参考文献 / 保附录 / 拦扫描件"]
+        Chunk["struct-v1 结构化切分\n章节路径 + 物理页码 · 标题拼接向量化"]
+    end
+
+    subgraph Storage["PostgreSQL 16 + pgvector"]
+        PG[("chunks / document_versions\npgvector 向量 + GIN 英文全文索引\ncfg_SHA-256 不可变配置快照")]
+    end
+
+    subgraph QA["混合检索、可信拒答与多篇对比 Agent（M3 – M6）"]
+        Rewrite["M4 多轮指代改写\nREWRITE_MODEL + 论文范围解析"]
+        Retrieve["M3 混合检索与重排\npgvector Top-30 + GIN ts_rank_cd Top-30\n→ RRF(k=60) → BGE-Reranker Top-6"]
+        Gate["M5 可信闸门\nRerank 分数闸门 + SUFFICIENCY_MODEL 三档判定"]
+        Single["单篇/多篇 SSE 流式问答\n页码引用核验 + 原文片段预览"]
+        Compare["M6 多篇对比 Agent\n维度拆解 → 论文×维度覆盖矩阵\n有界补检索(≤2轮/12调用) → 剔除跨论文错引"]
+    end
+
+    subgraph Eval["评测与可观测（M0 / M7）"]
+        CLI["app.evaluation 评测 CLI\n固定样本回归 / 逐题对比 / 阈值校准 / GET /stats"]
+    end
+
+    Upload --> Worker --> Parser --> Chunk --> PG
+    Rewrite --> Retrieve
+    PG <--> Retrieve
+    Retrieve --> Gate
+    Gate -->|单篇/常规| Single
+    Gate -->|2–5 篇对比| Compare
+    Single --> CLI
+    Compare --> CLI
+```
 
 ---
 
@@ -60,13 +132,13 @@ Copy-Item .env.example .env
 Compose 默认将 PostgreSQL 映射到本机 `127.0.0.1:55432`（避免占用默认 5432 端口；如需修改端口，请同步更新 `.env` 中的 `DATABASE_URL` 和 `TEST_DATABASE_URL`）。
 
 ```bash
-# Linux / macOS
+# Linux / macOS / WSL
 docker compose up -d db
 ```
 
 ```powershell
-# Windows（通过 WSL 启动）
-wsl -d Debian -u root -- bash -c "cd /mnt/d/grok/k/zhiyue && docker compose up -d db"
+# Windows（通过 WSL 启动，将 <repo_path> 替换为仓库在 WSL 中的路径）
+wsl -d Debian -u root -- bash -c "cd <repo_path> && docker compose up -d db"
 # 若 WSL 在会话结束后自动退出，可在另一终端保持后台常驻：
 # wsl -d Debian -u root -- sleep infinity
 ```
@@ -124,6 +196,9 @@ uv run python -m app.worker
 
 ## HTTP 接口概览
 
+<details>
+<summary>展开查看完整 REST / SSE 接口表（知识库、批量上传、问答引用、可观测）</summary>
+
 ### 知识库、文档与任务（M1 / M2）
 
 | 方法与路径 | 说明 |
@@ -163,6 +238,8 @@ uv run python -m app.worker
 | `GET /qa_records` | 按时间范围（`start_time` / `end_time`）、`kb_id`、`refused`、`degraded`、`config_id` 过滤分页 |
 | `GET /stats?window=24h\|7d` | 直接聚合 `qa_record`，统计题数、拒答率、各原因降级率、分阶段 P50/P95 及按模型汇总的 Token 用量 |
 | `GET /healthz` | 服务存活检查 |
+
+</details>
 
 ---
 
@@ -204,7 +281,7 @@ uv run python -m app.ingest.cleanup --delete
 数据库测试需要可连接的 PostgreSQL/pgvector（以随机临时 schema 隔离并在结束后清理，连接失败直接报错不 skip）；真实模型冒烟测试在缺少对应 key 时自动 skip。
 
 ```powershell
-# 全量测试
+# 全量测试（480 passed / 0 failed）
 uv run pytest
 
 # 仅运行真实模型冒烟测试
@@ -235,11 +312,11 @@ zhiyue/
 │  ├─ agent/        # M6 多篇论文对比 Agent（规划、覆盖矩阵、补检索与表格生成）
 │  ├─ evaluation/   # M7 评测运行器、指标计算、对比、人工复核与阈值校准 CLI
 │  └─ worker.py     # 异步入库 Worker 入口
-├─ configs/         # 版本化业务配置 YAML（default.yaml 等）
+├─ configs/         # 版本化业务配置 YAML（default.yaml、阈值校准配置等）
 ├─ prompts/         # 版本化 Prompt 模板（answer / rewrite / sufficiency / plan / coverage / compare）
 ├─ migrations/      # PostgreSQL + pgvector 增量 SQL 迁移脚本
 ├─ eval/            # 合成与真实评测样本、评分配置、工具脚本及 README
-├─ tests/           # 单元测试、接口测试、阶段验收测试与真实模型冒烟测试
+├─ tests/           # 480+ 单元测试、接口测试、阶段验收测试与真实模型冒烟测试
 ├─ docs/            # M0～M8 设计文档与各阶段验收记录
 ├─ data/files/      # 本地原文存储目录（内容寻址）
 ├─ docker-compose.yml
