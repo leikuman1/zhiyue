@@ -1,7 +1,22 @@
-"""Safe, provider-independent external model errors.
+"""Domain errors and safe, provider-independent external model errors.
 
-Messages never contain credentials, request bodies or remote response bodies.
+Model error messages never contain credentials, request bodies or remote response bodies.
 """
+
+
+class AppError(Exception):
+    """Domain error mapped to structured HTTP error responses."""
+
+    def __init__(self, code: str, status: int = 400):
+        self.code = code
+        self.status = status
+        super().__init__(code)
+
+    def detail(self) -> dict[str, str]:
+        message = self.code
+        if self.code == "previous_attempt_failed":
+            message = "Previous attempt failed; use POST /tasks/{task_id}/retry with the existing task ID."
+        return {"code": self.code, "message": message}
 
 
 class ModelError(Exception):

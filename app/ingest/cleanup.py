@@ -1,16 +1,18 @@
 """手动清理未被任何版本引用的哈希 PDF。默认只列出，--delete 才删除。"""
 import argparse
 import re
-from pathlib import Path
 
 import psycopg
 
 from app.core.settings import Settings
-from app.ingest.service import LocalFileStore
+from app.ingest.service import LocalFileStore, resolve_stored_path
 
 
 def unreferenced_files(conn, store):
-    referenced = {Path(row[0]).resolve() for row in conn.execute("SELECT DISTINCT file_path FROM document_version")}
+    referenced = {
+        resolve_stored_path(row["file_path"] if isinstance(row, dict) else row[0], store.root).resolve()
+        for row in conn.execute("SELECT DISTINCT file_path FROM document_version")
+    }
     return sorted(path for path in store.root.glob("*.pdf")
                   if re.fullmatch(r"[0-9a-f]{64}\.pdf", path.name) and path.resolve() not in referenced)
 

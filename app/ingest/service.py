@@ -13,22 +13,61 @@ from uuid import UUID
 import pymupdf
 
 from app.core.config import ConfigSnapshot, load_config
+from app.core.errors import AppError
 from app.core.ids import new_id
 from app.core.settings import ROOT, Settings
 from app.ingest.pipeline import ChunkConfig, PipelineError, chunker_for, parser_for
 
+IngestError = AppError
+_HASH_PDF_RE = re.compile(r"^[0-9a-f]{64}\.pdf$")
+_WINDOWS_ABS_RE = re.compile(r"^[A-Za-z]:[\\/]")
 
-class IngestError(Exception):
-    def __init__(self, code: str, status: int = 400):
-        self.code = code
-        self.status = status
-        super().__init__(code)
 
-    def detail(self):
-        message = self.code
-        if self.code == "previous_attempt_failed":
-            message = "Previous attempt failed; use POST /tasks/{task_id}/retry with the existing task ID."
-        return {"code": self.code, "message": message}
+def _extract_filename(file_path: str) -> str:
+    parts = [part for part in re.split(r"[/\\]", file_path) if part]
+    return parts[-1] if parts else ""
+
+
+def _is_absolute_path_str(file_path: str) -> bool:
+    if not file_path:
+        return False
+    return (
+        Path(file_path).is_absolute()
+        or file_path.startswith("/")
+        or file_path.startswith("\\\\")
+        or bool(_WINDOWS_ABS_RE.match(file_path))
+    )
+
+
+def resolve_stored_path(file_path: str, data_dir: Path | None = None) -> Path:
+    """解析入库存储路径：优先项目内相对路径，兼容历史绝对路径与跨环境迁移。"""
+    raw_str = os.fspath(file_path)
+    if not raw_str:
+        return ROOT / raw_str
+
+    name = _extract_filename(raw_str)
+
+    if _is_absolute_path_str(raw_str):
+        raw = Path(raw_str)
+        if raw.exists():
+            return raw
+        if _HASH_PDF_RE.fullmatch(name):
+            target_dir = Path(data_dir) if data_dir is not None else Settings.from_env().data_dir
+            candidate = target_dir / name
+            if candidate.exists():
+                return candidate
+        return raw
+
+    candidate = ROOT / raw_str
+    if candidate.exists():
+        return candidate
+    if name and name not in {".", ".."}:
+        target_dir = Path(data_dir) if data_dir is not None else Settings.from_env().data_dir
+        if target_dir.exists():
+            fallback = target_dir / name
+            if fallback.exists():
+                return fallback
+    return candidate
 
 
 @dataclass(frozen=True)
@@ -96,8 +135,16 @@ class StagedPDF:
 
 
 class LocalFileStore:
-    def __init__(self, root: Path = ROOT / "data/files"):
-        self.root = root.resolve()
+    def __init__(self, root: Path | None = None):
+        base = Settings.from_env().data_dir if root is None else Path(root)
+        self.root = base.resolve()
+
+    def storage_path(self, target: Path) -> str:
+        resolved = Path(target).resolve()
+        try:
+            return resolved.relative_to(ROOT.resolve()).as_posix()
+        except ValueError:
+            return str(resolved)
 
     def stage(self, limits: UploadLimits):
         self.root.mkdir(parents=True, exist_ok=True)
@@ -203,7 +250,7 @@ def ingest_one(conn, kb_id, source: BinaryIO | StagedPDF, snapshot: ConfigSnapsh
             check_model(conn, kb_id, snapshot.content["embedding"]["model"])
             # Only validated files are installed. DB failure leaves a collectible hash file.
             path = store.install(staged.path, digest)
-            return enqueue(conn, kb_id, digest, path, pages, snapshot, document_id, title, batch_id=batch_id)
+            return enqueue(conn, kb_id, digest, store.storage_path(path), pages, snapshot, document_id, title, batch_id=batch_id)
     finally:
         staged.discard()
 

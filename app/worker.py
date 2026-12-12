@@ -19,8 +19,9 @@ from psycopg.types.json import Jsonb
 from app.core.errors import ModelBadRequest, ModelRateLimited, ModelTimeout, ModelUnavailable
 from app.core.ids import display_id, new_id
 from app.core.logging import batch_id_var, configure_logging, task_id_var
-from app.core.settings import ROOT, Settings
+from app.core.settings import Settings
 from app.ingest.pipeline import ChunkConfig, PipelineError, chunker_for, parser_for
+from app.ingest.service import resolve_stored_path
 from app.ingest.structured import embedding_text
 from app.providers.clients import EmbeddingClient
 
@@ -295,7 +296,7 @@ class Worker:
             config_id = version["config_id"]
             content = version["content"]
             with stage("parse"):
-                path = ROOT / version["file_path"]
+                path = resolve_stored_path(version["file_path"])
                 parsed = parser_for(content.get("parse", {})).parse(str(path))
                 summary["page_count"] = parsed.page_count
             with stage("chunk"):
