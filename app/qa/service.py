@@ -1,23 +1,184 @@
 """M3～M6 检索问答、多轮改写与对比输出，持久化后结束事件。"""
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, nullcontext
 from difflib import SequenceMatcher
 import json
 import logging
 import math
 import re
+import threading
 from time import perf_counter
+from typing import Any, Literal
 
 from psycopg.types.json import Jsonb
+from pydantic import (
+    BaseModel, ConfigDict, Field, StrictBool, StrictFloat, StrictInt,
+    StrictStr, ValidationError, field_validator, model_validator,
+)
 
 from app.agent import comparison
-from app.core.errors import ModelError, ModelUnavailable
+from app.core.errors import AppError, ModelError, ModelUnavailable
 from app.core.ids import new_id
-from app.ingest.service import IngestError
 from app.ingest.structured import estimate_tokens
+from app.providers.base import BaseClient
 from app.qa.rewrite import load_history, narrow_scope, rewrite_messages, validate_rewrite
 from app.qa.trust import is_chinese, refusal_answer, related_citations, validate_sufficiency
 
 logger = logging.getLogger("zhiyue.qa")
+
+
+def _check_non_blank(value: str) -> str:
+    if not value.strip():
+        raise ValueError("must be a non-empty string")
+    return value
+
+
+def _check_finite_number(value: Any) -> int | float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError("must be a finite number")
+    return value
+
+
+def _check_zero_temperature(value: Any) -> int | float:
+    checked = _check_finite_number(value)
+    if checked != 0:
+        raise ValueError("temperature must be 0")
+    return checked
+
+
+class _StrictSection(BaseModel):
+    model_config = ConfigDict(extra="ignore", allow_inf_nan=False)
+
+
+class RerankConfigSchema(_StrictSection):
+    provider: Literal["rerank-compatible"]
+    top_k: StrictInt = Field(ge=1)
+
+
+class RetrievalConfigSchema(_StrictSection):
+    top_n: StrictInt = Field(ge=1)
+    rerank: RerankConfigSchema
+    context_token_budget: StrictInt = Field(ge=1)
+    strategy: Literal["vector-v1", "fts-rrf-v1"] = "vector-v1"
+    rrf_k: Any = None
+    exact_scan_max_chunks: StrictInt = Field(default=5000, ge=0)
+    ef_search_multiplier: StrictInt = Field(default=4, ge=4)
+    dedup_overlap_ratio: StrictInt | StrictFloat = Field(default=0.5, ge=0, le=1)
+    context_count_strategy: Literal["cjk1-other-quarter-v1"] = "cjk1-other-quarter-v1"
+
+    @field_validator("dedup_overlap_ratio")
+    @classmethod
+    def _validate_ratio(cls, value: int | float) -> int | float:
+        return _check_finite_number(value)
+
+    @model_validator(mode="after")
+    def _validate_retrieval_rules(self) -> "RetrievalConfigSchema":
+        if self.strategy == "fts-rrf-v1":
+            if type(self.rrf_k) is not int or self.rrf_k < 1:
+                raise ValueError("fts-rrf-v1 requires positive integer rrf_k")
+        if max(40, self.top_n * self.ef_search_multiplier) > 1000:
+            raise ValueError("hnsw.ef_search exceeds 1000")
+        return self
+
+
+class EmbeddingConfigSchema(_StrictSection):
+    provider: Literal["openai-compatible"]
+    model: StrictStr
+
+
+class GenerationConfigSchema(_StrictSection):
+    provider: Literal["openai-compatible"]
+
+
+class RewriteConfigSchema(_StrictSection):
+    provider: Literal["openai-compatible"]
+    model: StrictStr
+    temperature: StrictInt | StrictFloat
+    max_output_tokens: StrictInt = Field(ge=1)
+
+    @field_validator("model")
+    @classmethod
+    def _validate_model(cls, value: str) -> str:
+        return _check_non_blank(value)
+
+    @field_validator("temperature")
+    @classmethod
+    def _validate_temperature(cls, value: int | float) -> int | float:
+        return _check_zero_temperature(value)
+
+
+class HistoryConfigSchema(_StrictSection):
+    max_turns: StrictInt = Field(ge=1)
+    token_budget: StrictInt = Field(ge=1)
+    assistant_max_tokens: StrictInt = Field(default=300, ge=1)
+    recent_document_turns: StrictInt = Field(default=4, ge=1)
+    count_strategy: Literal["cjk1-other-quarter-v1"] = "cjk1-other-quarter-v1"
+
+
+class RefusalConfigSchema(_StrictSection):
+    # Historical snapshots used null before M5; null keeps the score gate off.
+    rerank_score_threshold: StrictInt | StrictFloat | None
+    llm_sufficiency_check: StrictBool
+
+    @field_validator("rerank_score_threshold")
+    @classmethod
+    def _validate_threshold(cls, value: int | float | None) -> int | float | None:
+        if value is None:
+            return None
+        return _check_finite_number(value)
+
+
+class SufficiencyConfigSchema(_StrictSection):
+    provider: Literal["openai-compatible"]
+    model: StrictStr
+    temperature: StrictInt | StrictFloat
+    max_output_tokens: StrictInt = Field(default=512, ge=1)
+
+    @field_validator("model")
+    @classmethod
+    def _validate_model(cls, value: str) -> str:
+        return _check_non_blank(value)
+
+    @field_validator("temperature")
+    @classmethod
+    def _validate_temperature(cls, value: int | float) -> int | float:
+        return _check_zero_temperature(value)
+
+
+class QAConfigSchema(_StrictSection):
+    retrieval: RetrievalConfigSchema
+    embedding: EmbeddingConfigSchema
+    generation: GenerationConfigSchema
+    rewrite: RewriteConfigSchema
+    history: HistoryConfigSchema
+    refusal: RefusalConfigSchema
+    sufficiency: SufficiencyConfigSchema
+
+
+class QAPromptsSchema(_StrictSection):
+    answer: StrictStr
+    rewrite: StrictStr
+    sufficiency: StrictStr
+
+    @field_validator("answer", "rewrite", "sufficiency")
+    @classmethod
+    def _validate_prompt(cls, value: str) -> str:
+        return _check_non_blank(value)
+
+
+def call_llm_complete(client, messages, *, stage, **kwargs):
+    """Set client.STAGE for double compatibility and pass explicit stage to BaseClient."""
+    client.STAGE = stage
+    if isinstance(client, BaseClient):
+        return client.complete(messages, stage=stage, **kwargs)
+    return client.complete(messages, **kwargs)
+
+
+def call_llm_stream(client, messages, *, stage, **kwargs):
+    """Set client.STAGE for double compatibility and pass explicit stage to BaseClient."""
+    client.STAGE = stage
+    if isinstance(client, BaseClient):
+        return client.stream(messages, stage=stage, **kwargs)
+    return client.stream(messages, **kwargs)
 
 
 def validate_scope(conn, kb_id, scope):
@@ -26,73 +187,22 @@ def validate_scope(conn, kb_id, scope):
         rows = conn.execute("SELECT id FROM document WHERE kb_id=%s AND status='active' AND id=ANY(%s::uuid[])",
                             (kb_id, ids)).fetchall()
         if len(rows) != len(set(map(str, ids))):
-            raise IngestError("invalid_scope", 400)
+            raise AppError("invalid_scope", 400)
     return {"document_ids": list(dict.fromkeys(map(str, ids)))}
 
 
 def validate_config(conn, kb_id, snapshot):
     c = snapshot.content
     try:
-        retrieval = c["retrieval"]
-        for value in (retrieval["top_n"], retrieval["rerank"]["top_k"], retrieval["context_token_budget"]):
-            if type(value) is not int or value < 1:
-                raise ValueError()
-        strategy = retrieval.get("strategy", "vector-v1")
-        if strategy not in ("vector-v1", "fts-rrf-v1"):
-            raise ValueError()
-        if strategy == "fts-rrf-v1" and (type(retrieval.get("rrf_k")) is not int or retrieval["rrf_k"] < 1):
-            raise ValueError()
-        for key, default in (("exact_scan_max_chunks", 5000), ("ef_search_multiplier", 4)):
-            value = retrieval.get(key, default)
-            if type(value) is not int or value < (4 if key == "ef_search_multiplier" else 0):
-                raise ValueError()
-        ratio = retrieval.get("dedup_overlap_ratio", 0.5)
-        if isinstance(ratio, bool) or not isinstance(ratio, (int, float)) or not 0 <= ratio <= 1:
-            raise ValueError()
-        if retrieval.get("context_count_strategy", "cjk1-other-quarter-v1") != "cjk1-other-quarter-v1":
-            raise ValueError()
-        if c["embedding"]["provider"] != "openai-compatible" or c["generation"]["provider"] != "openai-compatible":
-            raise ValueError()
-        if retrieval["rerank"]["provider"] != "rerank-compatible":
-            raise ValueError()
-        if not snapshot.prompts["answer"].strip() or not snapshot.prompts["rewrite"].strip():
-            raise ValueError()
-        rewrite = c["rewrite"]
-        if (rewrite["provider"] != "openai-compatible" or not isinstance(rewrite["model"], str)
-                or not rewrite["model"].strip() or rewrite["temperature"] != 0
-                or type(rewrite["max_output_tokens"]) is not int or rewrite["max_output_tokens"] < 1):
-            raise ValueError()
-        for key, default in (("max_turns", 4), ("token_budget", 1000),
-                             ("assistant_max_tokens", 300), ("recent_document_turns", 4)):
-            value = c["history"][key] if key in ("max_turns", "token_budget") else c["history"].get(key, default)
-            if type(value) is not int or value < 1:
-                raise ValueError()
-        if c["history"].get("count_strategy", "cjk1-other-quarter-v1") != "cjk1-other-quarter-v1":
-            raise ValueError()
-        if max(40, retrieval["top_n"] * retrieval.get("ef_search_multiplier", 4)) > 1000:
-            raise ValueError()
-        refusal = c["refusal"]
-        threshold = refusal["rerank_score_threshold"]
-        # Historical snapshots used null before M5; null keeps the score gate off.
-        if threshold is not None and (type(threshold) not in (int, float) or not math.isfinite(threshold)):
-            raise ValueError()
-        if type(refusal["llm_sufficiency_check"]) is not bool:
-            raise ValueError()
-        sufficiency = c["sufficiency"]
-        if (sufficiency["provider"] != "openai-compatible" or not isinstance(sufficiency["model"], str)
-                or not sufficiency["model"].strip() or type(sufficiency["temperature"]) not in (int, float)
-                or sufficiency["temperature"] != 0
-                or type(sufficiency.get("max_output_tokens", 512)) is not int
-                or sufficiency.get("max_output_tokens", 512) < 1
-                or not snapshot.prompts["sufficiency"].strip()):
-            raise ValueError()
+        validated = QAConfigSchema.model_validate(c)
+        QAPromptsSchema.model_validate(snapshot.prompts)
         comparison.validate_config(c, snapshot.prompts)
-    except (KeyError, TypeError, ValueError):
-        raise IngestError("invalid_qa_config") from None
+    except (ValidationError, KeyError, TypeError, ValueError):
+        raise AppError("invalid_qa_config") from None
     if conn.execute("""SELECT 1 FROM document d JOIN chunk c ON c.version_id=d.current_version_id
         WHERE d.kb_id=%s AND d.status='active' AND c.embedding_model<>%s LIMIT 1""",
-                    (kb_id, c["embedding"]["model"])).fetchone():
-        raise IngestError("embedding_model_mismatch", 409)
+                    (kb_id, validated.embedding.model)).fetchone():
+        raise AppError("embedding_model_mismatch", 409)
 
 
 def retrieve(conn, kb_id, scope, vector, top_n, model, *, exact_scan_max_chunks=5000,
@@ -234,6 +344,9 @@ class Question:
         self.rerank_max_score = None
         self.rerank_score_threshold = snapshot.content["refusal"]["rerank_score_threshold"]
         self.document_count = 0
+        self._db_lock = threading.Lock()
+        self._state_lock = threading.Lock()
+        self._saved = False
         with conn.transaction():
             snapshot.save(conn)
             conn.execute("INSERT INTO message(id,session_id,role,content) VALUES (%s,%s,'user',%s)",
@@ -245,6 +358,14 @@ class Question:
                 snapshot.id, Jsonb(scope), question, question))
             conn.execute("UPDATE message SET qa_record_id=%s WHERE id=%s", (self.id, self.assistant_id))
 
+    def _lock_db(self):
+        lock = getattr(self, "_db_lock", None)
+        return lock if lock is not None else nullcontext()
+
+    def _lock_state(self):
+        lock = getattr(self, "_state_lock", None)
+        return lock if lock is not None else nullcontext()
+
     @contextmanager
     def stage(self, name, start=None):
         start = perf_counter() if start is None else start
@@ -252,7 +373,8 @@ class Question:
             yield
         finally:
             duration = (perf_counter() - start) * 1000
-            self.timings[name] = self.timings.get(name, 0) + duration
+            with self._lock_state():
+                self.timings[name] = self.timings.get(name, 0) + duration
             logger.info("qa_stage_finished", extra={"stage": name, "duration_ms": duration,
                         "request_id": self.request_id, "config_id": self.snapshot.id})
 
@@ -269,10 +391,11 @@ class Question:
                 messages = rewrite_messages(self.snapshot.prompts["rewrite"], self.question, history, documents)
                 with self.providers.llm(config) as client:
                     # Provider-level model logs must use the same stage as QA.
-                    client.STAGE = "rewrite"
-                    result = client.complete(messages, temperature=config["temperature"],
-                                             max_output_tokens=config["max_output_tokens"])
-                self.usage["rewrite"] = result.usage
+                    result = call_llm_complete(client, messages, stage="rewrite",
+                                               temperature=config["temperature"],
+                                               max_output_tokens=config["max_output_tokens"])
+                with self._lock_state():
+                    self.usage["rewrite"] = result.usage
                 rewritten, ids, changed = validate_rewrite(result.text, self.question, documents)
                 self.question_rewritten = rewritten
                 if not self.explicit_scope:
@@ -281,7 +404,7 @@ class Question:
                     narrowed = bool(self.scope.get("empty") or
                                     (ids and (not default_ids or set(self.scope["document_ids"]) < default_ids)))
             except (ModelError, ValueError, TypeError):
-                self.degraded.append("rewrite_failed")
+                self.mark_degraded("rewrite_failed")
             logger.info("qa_rewrite_finished", extra={"stage": "rewrite", "request_id": self.request_id,
                         "config_id": self.snapshot.id, "changed": changed, "scope_narrowed": narrowed})
         self.conn.execute("UPDATE qa_record SET scope=%s,question_rewritten=%s WHERE id=%s",
@@ -307,28 +430,31 @@ class Question:
         return [{"id": str(row["id"]), "title": " ".join((row["title"] or "").split())} for row in rows]
 
     def mark_degraded(self, flag):
-        if flag not in self.degraded:
-            self.degraded.append(flag)
+        with self._lock_state():
+            if flag not in self.degraded:
+                self.degraded.append(flag)
 
     def add_usage(self, stage, usage):
-        counts = self.usage.setdefault(stage, {})
-        for key, value in usage.items():
-            counts[key] = counts.get(key, 0) + value
+        with self._lock_state():
+            counts = self.usage.setdefault(stage, {})
+            for key, value in usage.items():
+                counts[key] = counts.get(key, 0) + value
 
     def search(self, query, scope, *, start=None, full_rerank=False):
         c = self.snapshot.content
         retrieval = c["retrieval"]
         with self.stage("retrieve", start):
             with self.providers.embedding(c["embedding"]) as client:
-                result = client.embed([query])
+                result = client.embed([query], stage="embed") if isinstance(client, BaseClient) else client.embed([query])
             self.add_usage("embedding", result.usage)
             if result.model != c["embedding"]["model"] or len(result.vectors) != 1 or len(result.vectors[0]) != c["embedding"]["dim"]:
                 raise ModelUnavailable("Embedding model or dimension mismatch")
-            retrieved = retrieve(self.conn, self.session["kb_id"], scope, result.vectors[0],
-                retrieval["top_n"], result.model,
-                exact_scan_max_chunks=retrieval.get("exact_scan_max_chunks", 5000),
-                ef_search_multiplier=retrieval.get("ef_search_multiplier", 4), query=query,
-                rrf_k=retrieval["rrf_k"] if retrieval.get("strategy") == "fts-rrf-v1" else None)
+            with self._lock_db():
+                retrieved = retrieve(self.conn, self.session["kb_id"], scope, result.vectors[0],
+                    retrieval["top_n"], result.model,
+                    exact_scan_max_chunks=retrieval.get("exact_scan_max_chunks", 5000),
+                    ef_search_multiplier=retrieval.get("ef_search_multiplier", 4), query=query,
+                    rrf_k=retrieval["rrf_k"] if retrieval.get("strategy") == "fts-rrf-v1" else None)
         with self.stage("rerank"):
             rc = retrieval["rerank"]
             limit = len(retrieved) if full_rerank else rc["top_k"]
@@ -337,7 +463,10 @@ class Question:
             if rc["enabled"] and retrieved:
                 try:
                     with self.providers.rerank(rc) as client:
-                        result = client.rerank(query, [row["text"] for row in retrieved], limit)
+                        texts = [row["text"] for row in retrieved]
+                        result = (client.rerank(query, texts, limit, stage="rerank")
+                                  if isinstance(client, BaseClient)
+                                  else client.rerank(query, texts, limit))
                     self.add_usage("rerank", result.usage)
                     if result.model != rc["model"]:
                         raise ModelUnavailable("Rerank model mismatch")
@@ -378,13 +507,13 @@ class Question:
                             {"role": "user", "content": json.dumps({"question": self.question_rewritten,
                              "evidence": context}, ensure_ascii=False)}]
                 with self.providers.llm(config) as client:
-                    client.STAGE = "sufficiency"
-                    result = client.complete(messages, temperature=0,
-                                             max_output_tokens=config.get("max_output_tokens", 512))
-                self.usage["sufficiency"] = result.usage
+                    result = call_llm_complete(client, messages, stage="sufficiency", temperature=0,
+                                               max_output_tokens=config.get("max_output_tokens", 512))
+                with self._lock_state():
+                    self.usage["sufficiency"] = result.usage
                 self.sufficiency = validate_sufficiency(result.text, len(self.selected))
             except (ModelError, ValueError, TypeError, RecursionError):
-                self.degraded.append("sufficiency_failed")
+                self.mark_degraded("sufficiency_failed")
 
     def scores(self, rows):
         return [{"chunk_id": str(r["id"]), "score": r["score"]} for r in rows]
@@ -416,8 +545,15 @@ class Question:
         logger.info("qa_finished", extra={"stage": "cite_check", "request_id": self.request_id,
                     "config_id": self.snapshot.id, "total_duration_ms": (perf_counter() - start) * 1000})
 
+    def _finalize(self, start):
+        self.save()
+        self._saved = True
+        self.finish_log(start)
+        return "final", self.result()
+
     def events(self):
-        start, saved = perf_counter(), False
+        start = perf_counter()
+        self._saved = False
         c = self.snapshot.content
         try:
             # First-turn history lookup belongs to retrieval timing; no rewrite
@@ -432,10 +568,7 @@ class Question:
             if not self.document_count:
                 with self.stage("retrieve", retrieve_start):
                     self.refuse("empty_scope")
-                self.save()
-                saved = True
-                self.finish_log(start)
-                yield "final", self.result()
+                yield self._finalize(start)
                 return
             agent, plan = None, None
             if self.document_count >= 2 and comparison.enabled(c, self.snapshot.prompts):
@@ -449,10 +582,7 @@ class Question:
                 if len(documents) > 5 and comparison.COMPARISON.search(question):
                     self.answer = ("请选择 2～5 篇论文进行对比" if is_chinese(self.question)
                                    else "Please select 2 to 5 papers to compare.")
-                    self.save()
-                    saved = True
-                    self.finish_log(start)
-                    yield "final", self.result()
+                    yield self._finalize(start)
                     return
                 if 2 <= len(documents) <= 5:
                     yield "progress", {"stage": "plan", "message": "正在规划论文对比"}
@@ -466,10 +596,7 @@ class Question:
                 if self.agent_trace["stopped_by"] != "all_covered" and not any(
                         cell.covered for cell in agent.cells.values()):
                     self.refuse("insufficient_evidence")
-                    self.save()
-                    saved = True
-                    self.finish_log(start)
-                    yield "final", self.result()
+                    yield self._finalize(start)
                     return
                 with self.stage("build_context"):
                     messages, self.selected = agent.context(c["retrieval"]["context_token_budget"])
@@ -487,10 +614,7 @@ class Question:
                 if (rerank_ok and self.rerank_max_score is not None and self.rerank_score_threshold is not None
                         and self.rerank_max_score < self.rerank_score_threshold):
                     self.refuse("low_retrieval_score")
-                    self.save()
-                    saved = True
-                    self.finish_log(start)
-                    yield "final", self.result()
+                    yield self._finalize(start)
                     return
                 with self.stage("build_context"):
                     context, self.selected = build_context(self.reranked, c["retrieval"]["context_token_budget"])
@@ -502,10 +626,7 @@ class Question:
                     self.check_sufficiency(context)
                     if self.sufficiency and self.sufficiency["verdict"] == "insufficient":
                         self.refuse("insufficient_evidence")
-                        self.save()
-                        saved = True
-                        self.finish_log(start)
-                        yield "final", self.result()
+                        yield self._finalize(start)
                         return
                     if self.sufficiency and self.sufficiency["verdict"] == "partial":
                         messages[0]["content"] += (
@@ -517,17 +638,17 @@ class Question:
                 try:
                     gc = c["generation"]
                     with self.providers.llm(gc) as client:
-                        client.STAGE = "generate"
-                        with closing(client.stream(messages,
+                        with closing(call_llm_stream(client, messages, stage="generate",
                                 temperature=gc["temperature"], max_output_tokens=gc["max_output_tokens"])) as stream:
                             for chunk in stream:
                                 if chunk.usage:
-                                    self.usage["llm"] = chunk.usage
+                                    with self._lock_state():
+                                        self.usage["llm"] = chunk.usage
                                 if chunk.text:
                                     self.answer += chunk.text
                                     yield "delta", {"text": chunk.text}
                 except (ModelError, ValueError):
-                    self.degraded.append("generation_failed")
+                    self.mark_degraded("generation_failed")
                     self.error = "generation_failed"
                     self.answer = "答案未生成。已检索到的证据片段：\n\n" + context
                     yield "error", {"code": self.error, "message": "答案未生成，返回已检索到的证据片段。"}
@@ -546,21 +667,21 @@ class Question:
                         "version_id": str(row["version_id"]), "page_start": row["page_start"],
                         "page_end": row["page_end"]} for i, row in enumerate(self.selected, 1)]
                     if not self.citations:
-                        self.degraded.append("no_citation")
+                        self.mark_degraded("no_citation")
                 elif not plan:
                     self.answer, self.citations = check_citations(self.answer, self.selected, self.degraded)
                 # 引用校验阶段包含结果事务，端到端耗时不能漏掉持久化。
                 self.save()
-            saved = True
+            self._saved = True
             self.conn.execute("UPDATE qa_record SET timings=%s WHERE id=%s", (Jsonb(self.timings), self.id))
             self.finish_log(start)
             yield "final", self.result()
         except (ModelError, ValueError):
             self.error = "retrieval_failed"
             self.save()
-            saved = True
+            self._saved = True
             yield "error", {"code": self.error, "message": "问题向量生成或检索失败。"}
         finally:
-            if not saved:
+            if not self._saved:
                 self.error = "question_interrupted"
                 self.save()

@@ -1,11 +1,13 @@
 """M6 fixed comparison flow. Models propose queries and assess supplied excerpts only."""
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 import json
 import re
 
 from app.core.errors import ModelError
 from app.ingest.structured import estimate_tokens
+from app.providers.base import BaseClient
 from app.qa.rewrite import truncate_tokens
 from app.qa.trust import is_chinese
 
@@ -143,10 +145,13 @@ class Comparison:
     def complete(self, stage, prompt, payload, limit):
         with self.qa.stage(stage):
             config = self.qa.snapshot.content["sufficiency"]
+            messages = json_messages(self.qa.snapshot.prompts[prompt], payload)
             with self.qa.providers.llm(config) as client:
                 client.STAGE = stage
-                result = client.complete(json_messages(self.qa.snapshot.prompts[prompt], payload),
-                                         temperature=config["temperature"], max_output_tokens=self.config[limit])
+                kwargs = {"temperature": config["temperature"], "max_output_tokens": self.config[limit]}
+                if isinstance(client, BaseClient):
+                    kwargs["stage"] = stage
+                result = client.complete(messages, **kwargs)
             self.qa.add_usage(stage, result.usage)
             return result.text
 
@@ -161,13 +166,13 @@ class Comparison:
             self.qa.mark_degraded("plan_failed")
             return None
 
-    def search(self, dimension, paper, query, calls):
+    def _run_search(self, paper, query):
         papers = [paper] if paper else self.papers
-        used = self.trace["tool_calls_used"]
-        call = {"dimension": dimension, "paper": paper, "query": query, "top_score": None}
-        calls.append(call)
-        self.trace["tool_calls_used"] = used + 1
-        retrieved, ranked, rerank_ok = self.qa.search(query, {"document_ids": papers}, full_rerank=True)
+        return self.qa.search(query, {"document_ids": papers}, full_rerank=True)
+
+    def _apply_search_result(self, dimension, paper, query, result, call):
+        papers = [paper] if paper else self.papers
+        retrieved, ranked, rerank_ok = result
         self.qa.merge_search(retrieved, ranked, rerank_ok)
         if rerank_ok and ranked:
             call["top_score"] = ranked[0]["score"]
@@ -176,6 +181,32 @@ class Comparison:
             grouped[str(row["document_id"])].append(row)
         for key, rows in grouped.items():
             self.cells[key, dimension].update(rows, query, rerank_ok, self.qa.rerank_score_threshold)
+
+    def search(self, dimension, paper, query, calls):
+        call = {"dimension": dimension, "paper": paper, "query": query, "top_score": None}
+        calls.append(call)
+        self.trace["tool_calls_used"] += 1
+        result = self._run_search(paper, query)
+        self._apply_search_result(dimension, paper, query, result, call)
+
+    def _search_batch(self, tasks, calls):
+        if len(tasks) <= 1:
+            for dimension, paper, query in tasks:
+                self.search(dimension, paper, query, calls)
+            return
+        with ThreadPoolExecutor(max_workers=min(4, len(tasks))) as executor:
+            futures = [executor.submit(self._run_search, paper, query) for _, paper, query in tasks]
+            for (dimension, paper, query), future in zip(tasks, futures):
+                call = {"dimension": dimension, "paper": paper, "query": query, "top_score": None}
+                calls.append(call)
+                self.trace["tool_calls_used"] += 1
+                try:
+                    result = future.result()
+                except BaseException:
+                    for other in futures:
+                        other.cancel()
+                    raise
+                self._apply_search_result(dimension, paper, query, result, call)
 
     def check(self, keys):
         payload = {"question": self.qa.question_rewritten, "cells": []}
@@ -209,9 +240,10 @@ class Comparison:
             "coverage": {p: dict.fromkeys(self.dimensions, "not_covered") for p in self.papers},
             "tool_calls_used": 0, "stopped_by": None}
         calls = self.new_round(0)
-        for dimension, query in self.dimensions.items():
+        initial_tasks = [(dimension, None, query) for dimension, query in self.dimensions.items()]
+        for dimension, _, _ in initial_tasks:
             yield "progress", {"stage": "retrieve", "round": 0, "message": f"正在检索：{dimension}"}
-            self.search(dimension, None, query, calls)
+        self._search_batch(initial_tasks, calls)
         yield "progress", {"stage": "coverage_check", "round": 0, "message": "正在检查证据覆盖"}
         self.check(list(self.cells))
         for round_no in range(1, self.config["max_rounds"] + 1):
@@ -223,10 +255,11 @@ class Comparison:
             missing.sort(key=lambda key: (-counts[key[1]], list(self.dimensions).index(key[1])))
             pending = missing[:remaining]
             calls = self.new_round(round_no)
-            for paper, dimension in pending:
+            retry_tasks = [(dimension, paper, self.cells[paper, dimension].query) for paper, dimension in pending]
+            for dimension, _, _ in retry_tasks:
                 yield "progress", {"stage": "retrieve", "round": round_no,
                                    "message": f"正在补检索：{dimension}"}
-                self.search(dimension, paper, self.cells[paper, dimension].query, calls)
+            self._search_batch(retry_tasks, calls)
             yield "progress", {"stage": "coverage_check", "round": round_no, "message": "正在检查补检索证据"}
             self.check(pending)
         if all(cell.covered for cell in self.cells.values()):

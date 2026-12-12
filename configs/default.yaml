@@ -62,7 +62,7 @@ agent:
   plan_max_output_tokens: 1024
   coverage_max_output_tokens: 4096
 prompts:
-  answer: answer-v1
+  answer: answer-v2
   rewrite: rewrite-v1
   sufficiency: sufficiency-v1
   plan: plan-v1
