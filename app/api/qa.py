@@ -1,10 +1,13 @@
 """M3/M4 会话、多轮问答及引用查看接口。"""
+import hashlib
 import json
 from pathlib import Path
+import threading
 from uuid import UUID
 
 import anyio
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
+import httpx
 from pydantic import BaseModel, Field, field_validator
 from starlette.responses import FileResponse, JSONResponse, StreamingResponse
 
@@ -13,6 +16,7 @@ from app.core.ids import new_id
 from app.core.logging import request_id_var
 from app.ingest.service import IngestError, config_named
 from app.providers import EmbeddingClient, LLMClient, RerankClient
+from app.providers.base import build_http_client, validate_client_params
 from app.qa.service import Question, validate_config, validate_scope
 
 router = APIRouter()
@@ -28,18 +32,93 @@ class QuestionStreamResponse(StreamingResponse):
                 await self.body_iterator.aclose()
 
 
+DEFAULT_HTTP_LIMITS = httpx.Limits(
+    max_connections=32,
+    max_keepalive_connections=16,
+    keepalive_expiry=30.0,
+)
+
+
 class Providers:
+    def __init__(self, *, limits: httpx.Limits | None = None):
+        self._limits = limits or DEFAULT_HTTP_LIMITS
+        self._lock = threading.Lock()
+        self._clients: dict[tuple[str, str, str, float], httpx.Client] = {}
+        self._closed = False
+
+    def _http_client(self, env_prefix: str, base_url: str, api_key: str, timeout: float) -> httpx.Client:
+        key = (
+            env_prefix,
+            base_url,
+            hashlib.sha256(api_key.encode("utf-8")).hexdigest(),
+            timeout,
+        )
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("Providers pool is closed")
+            client = self._clients.get(key)
+            if client is None or client.is_closed:
+                client = build_http_client(base_url, api_key, timeout, limits=self._limits)
+                self._clients[key] = client
+            return client
+
+    def _build(self, cls, config):
+        kwargs = cls.env_kwargs(model=config["model"])
+        normalized, timeout_val, _ = validate_client_params(
+            kwargs["base_url"],
+            kwargs["api_key"],
+            kwargs["model"],
+            timeout=kwargs["timeout"],
+            concurrency=kwargs["concurrency"],
+            retries=kwargs["retries"],
+            backoff=kwargs["backoff"],
+            batch_size=kwargs["batch_size"],
+        )
+        http_client = self._http_client(cls.ENV_PREFIX, normalized, kwargs["api_key"], timeout_val)
+        return cls(**kwargs, http_client=http_client)
+
     def embedding(self, config):
-        return EmbeddingClient.from_env(model=config["model"])
+        return self._build(EmbeddingClient, config)
 
     def rerank(self, config):
-        return RerankClient.from_env(model=config["model"])
+        return self._build(RerankClient, config)
 
     def llm(self, config):
-        return LLMClient.from_env(model=config["model"])
+        return self._build(LLMClient, config)
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    def close(self) -> None:
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            clients = list(self._clients.values())
+            self._clients.clear()
+        first_error = None
+        for client in clients:
+            try:
+                client.close()
+            except Exception as exc:
+                if first_error is None:
+                    first_error = exc
+        if first_error is not None:
+            raise first_error
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close()
 
 
-def providers():
+def providers(request: Request = None):
+    state = getattr(getattr(request, "app", None), "state", None)
+    shared = getattr(state, "providers", None) if state is not None else None
+    if shared is not None and not getattr(shared, "closed", False):
+        return shared
     return Providers()
 
 

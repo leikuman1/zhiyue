@@ -2,7 +2,7 @@
 from uuid import UUID
 
 import psycopg
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from psycopg.rows import dict_row
@@ -18,7 +18,13 @@ from app.ingest.service import (
 router = APIRouter()
 
 
-def connection():
+def connection(request: Request = None):
+    state = getattr(getattr(request, "app", None), "state", None)
+    db_pool = getattr(state, "db_pool", None) if state is not None else None
+    if db_pool is not None and not getattr(db_pool, "closed", False):
+        with db_pool.connection() as conn:
+            yield conn
+        return
     with psycopg.connect(Settings.from_env().database_url, autocommit=True, row_factory=dict_row,
                          connect_timeout=10) as conn:
         yield conn

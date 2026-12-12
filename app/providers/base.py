@@ -21,6 +21,75 @@ from app.core.errors import (
 
 logger = logging.getLogger("zhiyue")
 
+_DEFAULT_DOTENV = Path(__file__).resolve().parents[2] / ".env"
+_dotenv_loaded = False
+_dotenv_lock = threading.Lock()
+
+
+def _load_dotenv_once(dotenv_path: str | Path | None = None) -> None:
+    global _dotenv_loaded
+    if dotenv_path is not None:
+        load_dotenv(dotenv_path, override=False)
+        return
+    if _dotenv_loaded:
+        return
+    with _dotenv_lock:
+        if not _dotenv_loaded:
+            load_dotenv(_DEFAULT_DOTENV, override=False)
+            _dotenv_loaded = True
+
+
+def _normalize_base_url(base_url: str) -> str:
+    url = httpx.URL(base_url)
+    if url.scheme not in ("http", "https") or not url.host or url.userinfo or url.query or url.fragment:
+        raise ValueError("base_url must be an HTTP(S) URL without credentials, query or fragment")
+    return str(url).rstrip("/")
+
+
+def validate_client_params(
+    base_url: str, api_key: str, model: str, *, timeout: float = 30,
+    concurrency: int = 4, retries: int = 3, backoff: float = 0.5,
+    batch_size: int = 32,
+) -> tuple[str, float, float]:
+    normalized = _normalize_base_url(base_url)
+    if not api_key or not model:
+        raise ValueError("api_key and model are required")
+    if isinstance(retries, bool) or not isinstance(retries, int) or not 0 <= retries <= 3:
+        raise ValueError("retries must be an integer from 0 to 3")
+    if any(isinstance(v, bool) or not isinstance(v, int) or v < 1 for v in (concurrency, batch_size)):
+        raise ValueError("concurrency and batch_size must be positive integers")
+    timeout_val = number(timeout)
+    backoff_val = number(backoff)
+    if timeout_val <= 0 or backoff_val < 0:
+        raise ValueError("timeout must be positive and backoff nonnegative")
+    return normalized, timeout_val, backoff_val
+
+
+def build_http_client(
+    base_url: str,
+    api_key: str,
+    timeout: float,
+    *,
+    transport: httpx.BaseTransport | None = None,
+    limits: httpx.Limits | None = None,
+) -> httpx.Client:
+    normalized = _normalize_base_url(base_url)
+    if not api_key:
+        raise ValueError("api_key and model are required")
+    timeout_val = number(timeout)
+    if timeout_val <= 0:
+        raise ValueError("timeout must be positive and backoff nonnegative")
+    kwargs: dict[str, Any] = {
+        "base_url": normalized + "/",
+        "timeout": timeout_val,
+        "headers": {"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
+        "transport": transport,
+        "follow_redirects": False,
+    }
+    if limits is not None:
+        kwargs["limits"] = limits
+    return httpx.Client(**kwargs)
+
 
 class _Limiter:
     def __init__(self, limit: int):
@@ -116,35 +185,32 @@ class BaseClient:
         self, base_url: str, api_key: str, model: str, *, timeout: float = 30,
         concurrency: int = 4, retries: int = 3, backoff: float = 0.5,
         batch_size: int = 32, transport: httpx.BaseTransport | None = None,
+        http_client: httpx.Client | None = None,
     ):
-        url = httpx.URL(base_url)
-        if url.scheme not in ("http", "https") or not url.host or url.userinfo or url.query or url.fragment:
-            raise ValueError("base_url must be an HTTP(S) URL without credentials, query or fragment")
-        if not api_key or not model:
-            raise ValueError("api_key and model are required")
-        if isinstance(retries, bool) or not isinstance(retries, int) or not 0 <= retries <= 3:
-            raise ValueError("retries must be an integer from 0 to 3")
-        if any(isinstance(v, bool) or not isinstance(v, int) or v < 1 for v in (concurrency, batch_size)):
-            raise ValueError("concurrency and batch_size must be positive integers")
-        if number(timeout) <= 0 or number(backoff) < 0:
-            raise ValueError("timeout must be positive and backoff nonnegative")
-        self.base_url = str(url).rstrip("/")
+        normalized, timeout_val, backoff_val = validate_client_params(
+            base_url, api_key, model, timeout=timeout, concurrency=concurrency,
+            retries=retries, backoff=backoff, batch_size=batch_size,
+        )
+        if http_client is not None and transport is not None:
+            raise ValueError("Cannot specify both transport and http_client")
+        self.base_url = normalized
         self.model = model
         self.retries = retries
-        self.backoff = backoff
+        self.backoff = backoff_val
         self.batch_size = batch_size
         self._limiter = _limiter_for(self.base_url, concurrency)
-        self._http = httpx.Client(
-            base_url=self.base_url + "/", timeout=timeout,
-            headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
-            transport=transport, follow_redirects=False,
-        )
+        if http_client is not None:
+            self._http = http_client
+            self._owns_http = False
+        else:
+            self._http = build_http_client(self.base_url, api_key, timeout_val, transport=transport)
+            self._owns_http = True
 
     @classmethod
-    def from_env(cls, dotenv_path: str | Path | None = None, **overrides):
-        load_dotenv(dotenv_path or Path(__file__).resolve().parents[2] / ".env", override=False)
+    def env_kwargs(cls, dotenv_path: str | Path | None = None, **overrides) -> dict[str, Any]:
+        _load_dotenv_once(dotenv_path)
         prefix = cls.ENV_PREFIX
-        kwargs = {
+        kwargs: dict[str, Any] = {
             "base_url": os.getenv(f"{prefix}_BASE_URL", ""),
             "api_key": os.getenv(f"{prefix}_API_KEY", ""),
             "model": os.getenv(f"{prefix}_MODEL", ""),
@@ -155,10 +221,15 @@ class BaseClient:
             "batch_size": int(os.getenv(f"{prefix}_BATCH_SIZE", "32")),
         }
         kwargs.update(overrides)
-        return cls(**kwargs)
+        return kwargs
+
+    @classmethod
+    def from_env(cls, dotenv_path: str | Path | None = None, **overrides):
+        return cls(**cls.env_kwargs(dotenv_path, **overrides))
 
     def close(self):
-        self._http.close()
+        if self._owns_http:
+            self._http.close()
 
     def __enter__(self):
         return self
@@ -167,23 +238,26 @@ class BaseClient:
         self.close()
 
     @contextmanager
-    def _operation(self):
+    def _operation(self, stage: str | None = None):
+        if stage is not None and (not isinstance(stage, str) or not stage):
+            raise ValueError("stage must be a nonempty string")
+        op_stage = self.STAGE if stage is None else stage
         start = time.perf_counter()
         try:
             yield start
         except ModelError:
             logger.warning("Model call failed", extra={
-                "stage": self.STAGE, "event": "model_failed", "duration_ms": elapsed(start),
+                "stage": op_stage, "event": "model_failed", "duration_ms": elapsed(start),
             })
             raise
         except GeneratorExit:
             logger.info("Model stream closed", extra={
-                "stage": self.STAGE, "event": "model_closed", "duration_ms": elapsed(start),
+                "stage": op_stage, "event": "model_closed", "duration_ms": elapsed(start),
             })
             raise
         else:
             logger.info("Model call completed", extra={
-                "stage": self.STAGE, "event": "model_completed", "duration_ms": elapsed(start),
+                "stage": op_stage, "event": "model_completed", "duration_ms": elapsed(start),
             })
 
     def _pause(self, attempt: int):

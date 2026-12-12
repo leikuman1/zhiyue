@@ -1,10 +1,12 @@
 """HTTP 应用与请求追踪。"""
+from contextlib import asynccontextmanager
 import logging
 from time import perf_counter
 
 from fastapi import FastAPI
 from starlette.responses import JSONResponse
 
+from app.core.db import DatabasePool
 from app.core.ids import new_id
 from app.core.logging import configure_logging, request_id_var
 
@@ -46,9 +48,26 @@ class RequestTraceMiddleware:
             request_id_var.reset(token)
 
 
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    from app.api.qa import Providers
+
+    db_pool = DatabasePool.from_env()
+    provider_pool = Providers()
+    app.state.db_pool = db_pool
+    app.state.providers = provider_pool
+    try:
+        yield
+    finally:
+        try:
+            db_pool.close()
+        finally:
+            provider_pool.close()
+
+
 def create_app():
     configure_logging()
-    app = FastAPI(title="智阅", version="0.1.0")
+    app = FastAPI(title="智阅", version="0.1.0", lifespan=_lifespan)
     app.add_middleware(RequestTraceMiddleware)
 
     from app.api.ingest import router

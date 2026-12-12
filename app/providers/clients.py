@@ -18,10 +18,10 @@ class EmbeddingClient(BaseClient):
     ENV_PREFIX = "EMBEDDING"
     STAGE = "embed"
 
-    def embed(self, texts: list[str]) -> EmbedResult:
+    def embed(self, texts: list[str], *, stage: str | None = None) -> EmbedResult:
         if not isinstance(texts, list) or any(not isinstance(text, str) for text in texts):
             raise ValueError("texts must be a list of strings")
-        with self._operation() as start:
+        with self._operation(stage) as start:
             vectors: list[list[float]] = []
             usage: dict[str, int] = {}
             model = self.model
@@ -63,12 +63,12 @@ class RerankClient(BaseClient):
     ENV_PREFIX = "RERANK"
     STAGE = "rerank"
 
-    def rerank(self, query: str, docs: list[str], top_k: int) -> RerankResult:
+    def rerank(self, query: str, docs: list[str], top_k: int, *, stage: str | None = None) -> RerankResult:
         if not isinstance(query, str) or not isinstance(docs, list) or any(not isinstance(doc, str) for doc in docs):
             raise ValueError("query and documents must be strings")
         if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 0:
             raise ValueError("top_k must be a nonnegative integer")
-        with self._operation() as start:
+        with self._operation(stage) as start:
             limit = min(top_k, len(docs))
             if limit == 0:
                 return RerankResult([], self.model, {}, elapsed(start))
@@ -119,9 +119,9 @@ class LLMClient(BaseClient):
             payload["stream_options"] = {"include_usage": True}
         return payload
 
-    def complete(self, messages: list[dict[str, Any]], **params) -> LLMResult:
+    def complete(self, messages: list[dict[str, Any]], *, stage: str | None = None, **params) -> LLMResult:
         payload = self._payload(messages, params, stream=False)
-        with self._operation() as start:
+        with self._operation(stage) as start:
             raw = self._post("chat/completions", payload)
             try:
                 choice = raw["choices"][0]
@@ -133,10 +133,10 @@ class LLMClient(BaseClient):
             except (KeyError, IndexError, TypeError, ValueError):
                 raise ModelUnavailable("Invalid completion response") from None
 
-    def stream(self, messages: list[dict[str, Any]], **params) -> Iterator[LLMChunk]:
+    def stream(self, messages: list[dict[str, Any]], *, stage: str | None = None, **params) -> Iterator[LLMChunk]:
         """Yield deltas and one final metadata chunk. Close when abandoning early."""
         payload = self._payload(messages, params, stream=True)
-        with self._operation() as start:
+        with self._operation(stage) as start:
             emitted = False
             for attempt in range(self.retries + 1):
                 model = self.model
