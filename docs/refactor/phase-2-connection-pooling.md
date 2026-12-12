@@ -80,7 +80,7 @@
 
 ## 5. 验证命令与实测结果
 
-在 `d:\grok\k\zhiyue` 目录执行目标验证命令（PostgreSQL 运行于 `localhost:55432`）：
+在仓库根目录执行目标验证命令（PostgreSQL 运行于 `localhost:55432`）：
 
 ```bash
 uv run pytest tests/test_refactor_phase2.py tests/test_providers.py tests/test_logging.py tests/test_ingest_api.py tests/test_qa_api.py tests/test_m7_observability.py -q

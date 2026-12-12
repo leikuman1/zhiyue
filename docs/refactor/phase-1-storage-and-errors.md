@@ -63,7 +63,7 @@
 
 ## 5. 验证命令与实测结果
 
-在 `d:\grok\k\zhiyue` 目录（本地 PostgreSQL 运行于 `localhost:55432`）执行：
+在仓库根目录（本地 PostgreSQL 运行于 `localhost:55432`）执行：
 
 ```powershell
 uv run pytest tests/test_refactor_phase1.py tests/test_config.py tests/test_ingest_api.py tests/test_worker.py tests/test_m2_worker.py tests/test_m8_acceptance.py -q

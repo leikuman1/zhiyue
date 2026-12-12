@@ -3,12 +3,12 @@
 - 仅实现当前阶段；总体约定以 `docs/M0-总体约定.md` 为准。
 - Python 3.11+；在仓库根目录运行 `uv sync --python 3.12`，自动创建 `.venv`。
 - 将 `.env.example` 复制为 `.env`，填写需要的模型 key；不要提交 `.env` 或任何密钥。
-- PowerShell 起库：`wsl -d Debian -u root -- bash -c "cd /mnt/d/grok/k/zhiyue && docker compose up -d db"`。
+- PowerShell 起库：`wsl -d Debian -u root -- bash -c "cd <repo_path> && docker compose up -d db"`（将 `<repo_path>` 替换为仓库在 WSL 中的路径）。
 - 默认端口 55432（本机 5432 已占用），Windows 用 localhost 连接；改端口时同步 DATABASE_URL/TEST_DATABASE_URL。
 - 若 WSL 空闲后退出，另开终端保持 `wsl -d Debian -u root -- sleep infinity` 运行，再执行迁移/测试。
 - 迁移：`uv run python -m app.core.db`；再归档配置：`uv run python -m app.core.config default`。
 - 启动：`uv run uvicorn app.api.main:app --host 127.0.0.1 --port 8000 --no-access-log`。
-- 健康检查：`GET /healthz`，响应带 `X-Request-ID`，应用日志为 JSON 行。
+- 健康与就绪检查：`GET /healthz`（进程存活）、`GET /readyz`（探测数据库连通性，异常返回 503 `database_unavailable`）；`GET /` 302 跳转至 `/qa`；响应带 `X-Request-ID`，应用日志为 JSON 行。
 - 全测：`uv run pytest`；真实模型测试缺对应 key 时 skip，`-ra` 显示原因。
 - 数据库测试需要可连接数据库，以随机临时 schema 隔离，结束清理；连接失败不得 skip。
 - 表定义只维护 `migrations/*.sql`（psycopg，无 ORM）；已应用迁移不可修改，新增 SQL 迁移。
@@ -40,4 +40,8 @@
 - M7：`GET /qa_records` 支持过滤分页；`GET /stats?window=24h|7d`；时间取 UUIDv7 毫秒，直接聚合历史问答。
 - M8：`POST /kbs/{kb_id}/documents:batch` 接收 `files` 和可选的 `config`；默认最多 20 个文件，multipart 请求体最多 500 MiB，两项均可用环境变量配置。
 - M8：`GET /kbs/{kb_id}/batches` 列出批次；`GET /batches/{batch_id}` 查询进度；`POST /batches/{batch_id}/retry` 重试失败任务。验收：`uv run pytest tests/test_m8_acceptance.py -q`。
+- 存储与异常：`LocalFileStore` 默认目录由 `DATA_DIR` 控制（默认 `data/files`），仓库内落库为 POSIX 相对路径；Worker 与清理工具通过 `resolve_stored_path` 兼容历史绝对路径。领域异常统一为 `app.core.errors.AppError`（`IngestError` 为向后兼容别名）。
+- 连接池与复用：FastAPI `lifespan` 管理懒初始化 `psycopg_pool` 连接池（`DB_POOL_MIN_SIZE`/`DB_POOL_MAX_SIZE`/`DB_POOL_TIMEOUT`）与应用级 `Providers` 共享 `httpx.Client` 池，`.env` 进程内仅读盘一次。
+- 问答与并发对比：默认配置使用双语 `prompts/answer-v2.txt`（保留 `answer-v1.txt` 不可变）；`app/qa/service.py` 采用 Pydantic v2 严格配置校验；M6 对比 Agent 在 Round 0 与 Round 1–2 使用有界线程池并发检索并由主线程按确定顺序合并结果。
+- 演示安全护栏：默认全部关闭；开启 `DEMO_READONLY=1` 时拦截匿名管理写接口（返回 `403 demo_readonly`，凭 `ADMIN_TOKEN` 放行，问答接口始终放行）；按需配置 `RATE_LIMIT_QA_PER_HOUR`（反代后配 `TRUST_PROXY_HEADERS=1`）与 `CORS_ALLOW_ORIGINS` 白名单；详见 `docs/refactor/README.md`。
 - 提交信息用中文；不将本地原始文件、模型输入或密钥写入日志。

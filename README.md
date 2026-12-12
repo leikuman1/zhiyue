@@ -2,7 +2,7 @@
 
 面向学术论文 PDF 的全链路可信知识库问答与多篇对比系统。**不依赖 LangChain**，基于 **Python / FastAPI / PostgreSQL 16 + pgvector / PyMuPDF / BGE-M3 / BGE-Reranker-v2-m3** 从零实现双栏版式解析、结构化切分、混合检索与重排、多轮指代改写、可信拒答与引用核验、多篇论文对比 Agent，以及配置可复现的固定样本评测体系。
 
-当前已完成 **M0 ～ M8** 全部阶段开发及解析/混合检索质量专项修复（`pymupdf-2col-v2` + `fts-rrf-v1`），全量自动化测试 **`480 passed / 0 failed`**（含 PostgreSQL/pgvector 临时 schema 集成测试与真实模型冒烟，2 项环境相关跳过）。
+当前已完成 **M0 ～ M8** 全部阶段开发、解析/混合检索质量专项修复（`pymupdf-2col-v2` + `fts-rrf-v1`）及 **Phase 1–5 工程化小重构**（详见 [工程化小重构记录](docs/refactor/README.md)）。全量非 `smoke` 离线/数据库集成与 UI 回归测试（`uv run pytest -ra -m "not smoke"`）实测 **`570 passed / 0 failed`**（1 项因 Windows 非管理员无 symlink 权限跳过），另含 **9 项**需外部模型 key 的 `smoke` 冒烟用例（总计 580 项）。
 
 ---
 
@@ -161,9 +161,9 @@ uv run python -m app.worker
 ```
 
 启动后可访问：
-- 内置问答界面：`http://127.0.0.1:8000/qa`
+- 默认入口 / 内置问答界面：`http://127.0.0.1:8000/`（`GET /` 返回 `302` 自动跳转至 `/qa`；内置多轮对话历史记录区、4 场景一键示例提问快捷栏、引用原文预览与 `/stats` 折叠统计面板）
 - OpenAPI 文档：`http://127.0.0.1:8000/docs`
-- 健康检查：`GET http://127.0.0.1:8000/healthz`（返回存活状态与 `X-Request-ID`，不探测数据库或外部模型连通性）
+- 存活与就绪探针：`GET http://127.0.0.1:8000/healthz`（进程存活状态，不探测下游）与 `GET http://127.0.0.1:8000/readyz`（通过数据库连接池探测 PostgreSQL 连通性，异常返回 `503 database_unavailable`），响应均带 `X-Request-ID`
 
 ---
 
@@ -189,6 +189,12 @@ uv run python -m app.worker
 | `INGEST_MAX_FILE_MB` / `INGEST_MAX_PAGES` | `50` / `60` | 单文件上传大小（MiB）与 PDF 页数上限 |
 | `INGEST_MAX_BATCH_FILES` / `INGEST_MAX_BATCH_MB` | `20` / `500` | 批量上传单批最大文件数与 multipart 请求体上限（MiB） |
 | `INGEST_LEASE_SECONDS` / `INGEST_HEARTBEAT_SECONDS` | `300` / `60` | Worker 任务租约与心跳续期时间（秒） |
+| `DATA_DIR` | `data/files` | 上传 PDF 本地存储目录（支持相对仓库根目录路径或绝对路径；仓库内落库为 POSIX 相对路径） |
+| `DB_POOL_MIN_SIZE` / `DB_POOL_MAX_SIZE` / `DB_POOL_TIMEOUT` | `1` / `10` / `10.0` | PostgreSQL `psycopg_pool` 懒初始化连接池最小/最大连接数与取连接超时（秒） |
+| `DEMO_READONLY` | `0` | 公网只读演示保护开关（设为 `1`/`true`/`yes` 后匿名拦截管理写接口返回 `403 demo_readonly`，放行问答接口） |
+| `ADMIN_TOKEN` | 空 | 仅在 `DEMO_READONLY` 开启时生效；凭 `X-Admin-Token` 或 `Authorization: Bearer` 放行管理写操作 |
+| `RATE_LIMIT_QA_PER_HOUR` | `0` | 按客户端 IP 对 `POST /sessions/{session_id}/messages` 施加每小时滑动窗口限流（`0` 关闭；反代后可配 `TRUST_PROXY_HEADERS=1`） |
+| `CORS_ALLOW_ORIGINS` | 空 | 跨域白名单来源（逗号分隔，如 `https://demo.example.com`）；留空表示不启用 CORS |
 
 > **注意**：同一知识库内仅允许一种 `embedding_model` 生效；更换 Embedding 模型或修改 `EMBEDDING_DIM` 必须显式迁移并重建文档版本。
 
@@ -225,7 +231,8 @@ uv run python -m app.worker
 
 | 方法与路径 | 说明 |
 | --- | --- |
-| `GET /qa` | 内置最小问答网页（选库、选范围、SSE 流式回答、对比表与引用片段预览） |
+| `GET /` | 根路径默认入口，返回 `302` 自动重定向至 `/qa` |
+| `GET /qa` | 内置问答网页（选库、选范围、一键示例提问、SSE 流式回答、多轮历史记录、对比表、引用原文预览与 `/stats` 折叠统计面板） |
 | `POST /kbs/{kb_id}/sessions` | 创建会话并设置默认文档范围 |
 | `POST /sessions/{session_id}/messages` | 发起提问（支持 `stream: true/false`、本轮 `scope` 覆盖及指定 `config`） |
 | `GET /chunks/{chunk_id}` | 查看引用对应的原文片段、章节路径与物理页区间 |
@@ -237,7 +244,8 @@ uv run python -m app.worker
 | --- | --- |
 | `GET /qa_records` | 按时间范围（`start_time` / `end_time`）、`kb_id`、`refused`、`degraded`、`config_id` 过滤分页 |
 | `GET /stats?window=24h\|7d` | 直接聚合 `qa_record`，统计题数、拒答率、各原因降级率、分阶段 P50/P95 及按模型汇总的 Token 用量 |
-| `GET /healthz` | 服务存活检查 |
+| `GET /healthz` | 服务存活检查（不探测数据库或外部模型） |
+| `GET /readyz` | 数据库就绪探针（探测 PostgreSQL 连通性，正常返回 `200 ready`，异常返回 `503 database_unavailable`） |
 
 </details>
 
@@ -278,16 +286,19 @@ uv run python -m app.ingest.cleanup --delete
 
 ### 运行测试
 
-数据库测试需要可连接的 PostgreSQL/pgvector（以随机临时 schema 隔离并在结束后清理，连接失败直接报错不 skip）；真实模型冒烟测试在缺少对应 key 时自动 skip。
+数据库测试需要可连接的 PostgreSQL/pgvector（以随机临时 schema 隔离并在结束后清理，连接失败直接报错不 skip）；**9 项 `smoke` 真实模型冒烟测试**需消耗外部模型 API 额度，在缺少对应 key 时自动 skip。
 
 ```powershell
-# 全量测试（480 passed / 0 failed）
+# 全量非 smoke 离线/数据库集成与 UI 回归测试（570 passed, 1 skipped, 9 deselected / 0 failed）
+uv run pytest -ra -m "not smoke"
+
+# 运行全部测试（含 9 项真实外部模型冒烟测试）
 uv run pytest
 
-# 仅运行真实模型冒烟测试
+# 仅运行真实模型冒烟测试（9 项）
 uv run pytest -m smoke
 
-# 各阶段验收测试示例
+# 各阶段验收与工程化重构测试示例
 uv run pytest tests/test_m2_acceptance.py -q
 uv run pytest tests/test_m3_acceptance.py -q
 uv run pytest tests/test_m4_acceptance.py -q
@@ -295,6 +306,7 @@ uv run pytest tests/test_m5_acceptance.py -q
 uv run pytest tests/test_m6_acceptance.py -q -s
 uv run pytest tests/test_m7_*.py -q
 uv run pytest tests/test_m8_acceptance.py -q
+uv run pytest tests/test_refactor_phase*.py -q
 ```
 
 ---
@@ -316,8 +328,8 @@ zhiyue/
 ├─ prompts/         # 版本化 Prompt 模板（answer / rewrite / sufficiency / plan / coverage / compare）
 ├─ migrations/      # PostgreSQL + pgvector 增量 SQL 迁移脚本
 ├─ eval/            # 合成与真实评测样本、评分配置、工具脚本及 README
-├─ tests/           # 480+ 单元测试、接口测试、阶段验收测试与真实模型冒烟测试
-├─ docs/            # M0～M8 设计文档与各阶段验收记录
+├─ tests/           # 580 项单元测试、接口测试、阶段验收测试、重构回归与真实模型冒烟测试
+├─ docs/            # M0～M8 设计文档、验收记录与工程化重构记录（docs/refactor/）
 ├─ data/files/      # 本地原文存储目录（内容寻址）
 ├─ docker-compose.yml
 ├─ pyproject.toml
@@ -340,3 +352,4 @@ zhiyue/
 | M7 | 固定样本评测、阈值校准与日常可观测 | [M7-评测与可观测.md](docs/M7-评测与可观测.md) · [M7-验收记录.md](docs/M7-验收记录.md) · [M7-real-acceptance.md](docs/M7-real-acceptance.md) · [eval/README.md](eval/README.md) |
 | M8 | 批量上传、批次进度查询与一键重试 | [M8-批量上传.md](docs/M8-批量上传.md) |
 | 质量修复 | `pymupdf-2col-v2` 解析修复与 `fts-rrf-v1` 混合检索复验 | [fix-quality-acceptance.md](docs/fix-quality-acceptance.md) |
+| 工程重构 | 存储相对路径、连接池复用、双语 Prompt/并发对比与演示安全护栏 | [工程化小重构记录（Phase 1–5）](docs/refactor/README.md) |

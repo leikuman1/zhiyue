@@ -86,7 +86,7 @@
 
 ### 5.1 全量针对性回归验证
 
-在 `d:\grok\k\zhiyue` 目录（PostgreSQL 运行于 `localhost:55432`）执行：
+在仓库根目录（PostgreSQL 运行于 `localhost:55432`）执行：
 
 ```powershell
 uv run pytest tests/test_refactor_phase3.py tests/test_qa_units.py tests/test_qa_retrieval.py tests/test_qa_api.py tests/test_rewrite_units.py tests/test_m3_acceptance.py tests/test_m4_acceptance.py tests/test_m5_acceptance.py tests/test_m6_acceptance.py -q

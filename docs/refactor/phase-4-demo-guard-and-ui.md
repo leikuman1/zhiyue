@@ -94,7 +94,7 @@
 
 ## 5. 验证命令与实测结果
 
-在 `d:\grok\k\zhiyue` 目录执行目标验证命令（PostgreSQL 运行于 `localhost:55432`，本机已安装 Node.js `D:\nvm\nodejs\node.exe`，M5/M6/Phase 4 的 Node.js UI 验收均实际执行）：
+在仓库根目录执行目标验证命令（PostgreSQL 运行于 `localhost:55432`，本机已安装 Node.js，M5/M6/Phase 4 的 Node.js UI 验收均实际执行）：
 
 ```bash
 uv run pytest tests/test_refactor_phase4.py tests/test_qa_api.py tests/test_m5_acceptance.py tests/test_m6_acceptance.py tests/test_ingest_api.py -q
