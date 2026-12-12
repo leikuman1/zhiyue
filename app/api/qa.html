@@ -42,6 +42,32 @@
     .metadata { font-size: 12px; color: #58677b; overflow-wrap: anywhere; line-height: 1.8; margin-top: 16px; }
     .metadata div { margin: 3px 0; }
     #chunk-info { margin: 0 0 14px; }
+    .demo-prompts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+    .prompt-chip { font-size: 13px; padding: 5px 10px; background: #f4f7fb; border-color: #c7d5e8; }
+    .prompt-chip:hover:not(:disabled) { background: #e8f0fb; border-color: #8fb0dc; }
+    .history-header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+    .history-header h2 { margin: 0; }
+    .history-list { display: grid; gap: 14px; }
+    .history-item { border: 1px solid #e3e8f0; border-radius: 8px; padding: 14px; background: #fafbfd; }
+    .history-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 12px; color: #58677b; margin-bottom: 8px; }
+    .history-question { font-weight: 600; margin-bottom: 6px; overflow-wrap: anywhere; }
+    .history-rewritten { font-size: 13px; margin-bottom: 8px; overflow-wrap: anywhere; }
+    .history-answer { min-height: 0; padding-top: 8px; border-top: 1px dashed #dce2eb; }
+    .history-notice { margin-top: 10px; font-size: 13px; padding: 8px 10px; }
+    .stats-panel { margin-top: 20px; }
+    .stats-summary { font-weight: 600; font-size: 16px; cursor: pointer; list-style-position: inside; }
+    .stats-body { margin-top: 16px; }
+    .stats-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+    .stats-controls select { width: auto; min-width: 180px; margin: 0; padding: 6px 10px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .stats-card { border: 1px solid #dce2eb; border-radius: 8px; padding: 12px; background: #fafbfd; }
+    .stats-card-label { font-size: 12px; color: #58677b; margin-bottom: 4px; }
+    .stats-card-value { font-size: 20px; font-weight: 600; color: #233144; }
+    .stats-card-sub { font-size: 12px; color: #58677b; margin-top: 2px; }
+    .stats-table-wrap { overflow-x: auto; }
+    .stats-table { border-collapse: collapse; width: 100%; font-size: 14px; }
+    .stats-table th, .stats-table td { padding: 8px 10px; border: 1px solid #dce2eb; text-align: left; }
+    .stats-table th { background: #f4f6f9; }
     [hidden] { display: none !important; }
     @media (max-width: 760px) { main { padding: 22px 14px; } .layout { grid-template-columns: 1fr; } .panel { padding: 18px; } }
   </style>
@@ -71,6 +97,13 @@
       <div class="stack">
         <section class="panel" aria-labelledby="question-title">
           <h2 id="question-title">提出问题</h2>
+          <div id="demo-prompts" class="demo-prompts" aria-label="示例提问快捷栏">
+            <span class="muted">示例提问：</span>
+            <button type="button" class="prompt-chip" data-prompt="这篇论文的核心方法架构是什么？请结合具体章节和页码说明。">1. 精准定位与页码溯源</button>
+            <button type="button" class="prompt-chip" data-prompt="它和基线方法相比有哪些主要优势？实验结果提升幅度是多少？">2. 多轮指代追问</button>
+            <button type="button" class="prompt-chip" data-prompt="请从核心方法、使用数据集和主要实验结论三个维度对比所选论文的异同。">3. 多篇论文对比 Agent</button>
+            <button type="button" class="prompt-chip" data-prompt="这些论文有没有公开商业化定价方案或具体生产环境的 GPU 集群采购成本？">4. 近域不可答拒答验证</button>
+          </div>
           <form id="question-form">
             <label for="question">问题内容</label>
             <textarea id="question" required placeholder="例如：这篇论文使用了哪些训练数据？"></textarea>
@@ -95,14 +128,38 @@
           <p id="chunk-info" class="muted"></p>
           <div id="chunk-text" class="chunk-text"></div>
         </section>
+        <section id="history-panel" class="panel" aria-labelledby="history-title" hidden>
+          <div class="history-header">
+            <h2 id="history-title">多轮对话历史</h2>
+            <span id="history-count" class="muted"></span>
+          </div>
+          <div id="history-list" class="history-list" aria-live="polite"></div>
+        </section>
       </div>
     </div>
+    <details id="stats-panel" class="panel stats-panel">
+      <summary class="stats-summary">可观测统计（问答指标与各阶段延迟）</summary>
+      <div class="stats-body">
+        <div class="stats-controls">
+          <label for="stats-window">时间窗口</label>
+          <select id="stats-window">
+            <option value="24h" selected>最近 24 小时 (24h)</option>
+            <option value="7d">最近 7 天 (7d)</option>
+          </select>
+          <button id="stats-refresh" type="button">刷新统计</button>
+          <span id="stats-status" class="muted" role="status">展开面板即可加载统计数据。</span>
+        </div>
+        <div id="stats-error" class="notice error" role="alert" hidden></div>
+        <div id="stats-metrics" class="stats-grid" hidden></div>
+        <div id="stats-timings"></div>
+      </div>
+    </details>
     <noscript><p>此页面需要启用 JavaScript 才能加载知识库和发送问题。</p></noscript>
   </main>
   <script>
     "use strict";
     const $ = (id) => document.getElementById(id);
-    const state = { busy: false, loading: false, ready: false, sessionId: null, chunkRequest: 0, chunkController: null };
+    const state = { busy: false, loading: false, ready: false, sessionId: null, chunkRequest: 0, chunkController: null, historyCount: 0, statsRequest: 0 };
     const idPath = (id) => encodeURIComponent(id);
 
     function showError(id, error) {
@@ -121,6 +178,7 @@
       $("new-session").disabled = locked || !state.ready;
       $("send").disabled = locked || !state.ready;
       $("question").disabled = state.busy;
+      for (const button of $("demo-prompts").querySelectorAll("button")) button.disabled = state.busy;
       $("refresh").textContent = state.loading ? "加载中…" : "刷新列表";
       $("answer").setAttribute("aria-busy", String(state.busy));
     }
@@ -140,6 +198,12 @@
       state.chunkRequest += 1;
       if (state.chunkController) state.chunkController.abort();
       clearError("qa-error");
+    }
+    function resetHistory() {
+      state.historyCount = 0;
+      $("history-list").replaceChildren();
+      $("history-count").textContent = "";
+      $("history-panel").hidden = true;
     }
     function errorMessage(data, fallback) {
       const detail = data && (data.error || data.detail || data);
@@ -173,6 +237,7 @@
       $("documents").textContent = "正在加载文档…";
       updateScope();
       resetAnswer();
+      resetHistory();
       if (!$("kb").value) {
         $("documents").textContent = "请先选择知识库。";
         return;
@@ -242,13 +307,17 @@
       $("session-status").textContent = `当前会话：${session.id}`;
       $("new-session").textContent = "新建会话";
     }
+    function formatScopeSummary(scope) {
+      if (!scope) return "未标注检索范围";
+      const names = new Map(Array.from($("documents").querySelectorAll("label"), (label) => [label.querySelector("input").value, label.querySelector("span").textContent]));
+      const ids = scope.document_ids || [];
+      return scope.empty ? "本轮范围交集为空，无可检索文档。" : ids.length ? `本轮已限定在：${ids.map((id) => names.get(id) || id).join("、")}` : "本轮检索整个知识库。";
+    }
     function renderMetadata(data) {
       if (data.scope) {
         let hint = $("metadata").querySelector('[data-key="scope"]');
         if (!hint) { hint = document.createElement("div"); hint.dataset.key = "scope"; $("metadata").append(hint); }
-        const names = new Map(Array.from($("documents").querySelectorAll("label"), (label) => [label.querySelector("input").value, label.querySelector("span").textContent]));
-        const ids = data.scope.document_ids || [];
-        hint.textContent = data.scope.empty ? "本轮范围交集为空，无可检索文档。" : ids.length ? `本轮已限定在：${ids.map((id) => names.get(id) || id).join("、")}` : "本轮检索整个知识库。";
+        hint.textContent = formatScopeSummary(data.scope);
       }
       for (const [key, label] of [["request_id", "请求 ID"], ["qa_record_id", "问答记录 ID"], ["config_id", "配置 ID"]]) {
         if (data[key] == null) continue;
@@ -451,6 +520,7 @@
           }
           if (type === "final") {
             renderFinal(data);
+            appendHistoryTurn(content, data);
             finalReceived = true;
             return true;
           }
@@ -496,6 +566,152 @@
         $("chunk-status").textContent = "原文加载失败，可再次点击引用重试。";
       }
     }
+    function appendHistoryTurn(rawQuestion, data) {
+      state.historyCount += 1;
+      const item = document.createElement("article");
+      item.className = "history-item";
+      const meta = document.createElement("div");
+      meta.className = "history-meta";
+      const turnTag = document.createElement("span");
+      turnTag.textContent = `第 ${state.historyCount} 轮`;
+      const scopeTag = document.createElement("span");
+      scopeTag.textContent = formatScopeSummary(data.scope);
+      meta.append(turnTag, scopeTag);
+      const questionEl = document.createElement("div");
+      questionEl.className = "history-question";
+      questionEl.textContent = `问：${rawQuestion}`;
+      item.append(meta, questionEl);
+      const rewritten = typeof data.question_rewritten === "string" ? data.question_rewritten.trim() : "";
+      if (rewritten && rewritten !== rawQuestion.trim()) {
+        const rewrittenEl = document.createElement("div");
+        rewrittenEl.className = "history-rewritten muted";
+        rewrittenEl.textContent = `改写后独立问题：${rewritten}`;
+        item.append(rewrittenEl);
+      }
+      const citationMap = new Map();
+      if (Array.isArray(data.citations)) {
+        for (const citation of data.citations) {
+          const id = Number(citation.cite_id);
+          if (Number.isSafeInteger(id) && id > 0 && typeof citation.chunk_id === "string" && citation.chunk_id) {
+            citationMap.set(id, citation);
+          }
+        }
+      }
+      const answerSnapshot = document.createElement("div");
+      answerSnapshot.className = "history-answer answer";
+      for (const child of $("answer").childNodes) answerSnapshot.append(child.cloneNode(true));
+      for (const button of answerSnapshot.querySelectorAll("button.citation")) {
+        const match = /^\[(\d+)\]$/.exec(button.textContent || "");
+        const citation = match ? citationMap.get(Number(match[1])) : null;
+        if (citation) button.addEventListener("click", () => showChunk(citation));
+      }
+      item.append(answerSnapshot);
+      if (!$("degraded").hidden && $("degraded").textContent) {
+        const noticeEl = document.createElement("div");
+        noticeEl.className = "notice warning history-notice";
+        noticeEl.textContent = $("degraded").textContent;
+        item.append(noticeEl);
+      }
+      $("history-list").append(item);
+      $("history-count").textContent = `共 ${state.historyCount} 轮`;
+      $("history-panel").hidden = false;
+    }
+    function formatPercent(rate) {
+      return `${(Number(rate || 0) * 100).toFixed(1)}%`;
+    }
+    function formatMs(value) {
+      return typeof value === "number" && Number.isFinite(value) ? `${value.toFixed(1)} ms` : "—";
+    }
+    function renderStats(data) {
+      const total = Number(data.question_count || 0);
+      const refused = Number(data.refused_count || 0);
+      const degraded = Number(data.degraded_count || 0);
+      $("stats-metrics").replaceChildren();
+      $("stats-timings").replaceChildren();
+      if (total === 0) {
+        $("stats-metrics").hidden = true;
+        const empty = document.createElement("p");
+        empty.className = "muted";
+        empty.textContent = `最近 ${data.window || $("stats-window").value} 暂无问答记录，完成提问后可刷新查看指标。`;
+        $("stats-timings").append(empty);
+        return;
+      }
+      const cards = [
+        { label: "问答总数", value: String(total), sub: `窗口：${data.window || $("stats-window").value}` },
+        { label: "拒答率", value: formatPercent(data.refusal_rate), sub: `拒答 ${refused} / ${total}` },
+        { label: "降级率", value: formatPercent(data.degraded_rate), sub: `降级 ${degraded} / ${total}` }
+      ];
+      for (const card of cards) {
+        const el = document.createElement("div");
+        el.className = "stats-card";
+        const label = document.createElement("div");
+        label.className = "stats-card-label";
+        label.textContent = card.label;
+        const val = document.createElement("div");
+        val.className = "stats-card-value";
+        val.textContent = card.value;
+        const sub = document.createElement("div");
+        sub.className = "stats-card-sub";
+        sub.textContent = card.sub;
+        el.append(label, val, sub);
+        $("stats-metrics").append(el);
+      }
+      $("stats-metrics").hidden = false;
+      const entries = Object.entries(data.timings || {});
+      if (!entries.length) {
+        const noTimings = document.createElement("p");
+        noTimings.className = "muted";
+        noTimings.textContent = "当前窗口暂无各阶段延迟样本。";
+        $("stats-timings").append(noTimings);
+        return;
+      }
+      const wrap = document.createElement("div");
+      wrap.className = "stats-table-wrap";
+      const table = document.createElement("table");
+      table.className = "stats-table";
+      const thead = document.createElement("thead");
+      const headerRow = document.createElement("tr");
+      for (const title of ["阶段", "样本数", "P50 延迟", "P95 延迟"]) {
+        const th = document.createElement("th");
+        th.scope = "col";
+        th.textContent = title;
+        headerRow.append(th);
+      }
+      thead.append(headerRow);
+      const tbody = document.createElement("tbody");
+      for (const [stage, info] of entries) {
+        const tr = document.createElement("tr");
+        for (const text of [stage, String(info.count ?? 0), formatMs(info.p50_ms), formatMs(info.p95_ms)]) {
+          const td = document.createElement("td");
+          td.textContent = text;
+          tr.append(td);
+        }
+        tbody.append(tr);
+      }
+      table.append(thead, tbody);
+      wrap.append(table);
+      $("stats-timings").append(wrap);
+    }
+    async function loadStats() {
+      const requestNumber = ++state.statsRequest;
+      const windowValue = $("stats-window").value || "24h";
+      clearError("stats-error");
+      $("stats-refresh").disabled = true;
+      $("stats-status").textContent = "正在加载统计数据…";
+      try {
+        const response = await request(`/stats?window=${encodeURIComponent(windowValue)}`);
+        const data = await response.json();
+        if (requestNumber !== state.statsRequest) return;
+        renderStats(data);
+        $("stats-status").textContent = `已更新（窗口 ${data.window || windowValue}）。`;
+      } catch (error) {
+        if (requestNumber !== state.statsRequest) return;
+        showError("stats-error", error);
+        $("stats-status").textContent = "统计加载失败，可点击刷新重试。";
+      } finally {
+        if (requestNumber === state.statsRequest) $("stats-refresh").disabled = false;
+      }
+    }
     $("refresh").addEventListener("click", loadKnowledgeBases);
     $("kb").addEventListener("change", async () => {
       state.loading = true;
@@ -522,6 +738,7 @@
       try {
         await createSession(documentIds());
         resetAnswer();
+        resetHistory();
       } catch (error) {
         showError("scope-error", error);
         $("session-status").textContent = previous ? `创建失败，仍使用会话：${previous}` : "会话创建失败，可重试。";
@@ -532,6 +749,22 @@
       }
     });
     $("question-form").addEventListener("submit", sendQuestion);
+    for (const button of $("demo-prompts").querySelectorAll("button[data-prompt]")) {
+      button.addEventListener("click", () => {
+        if (state.busy) return;
+        $("question").value = button.dataset.prompt || "";
+        clearError("qa-error");
+        $("question").focus();
+        if (state.ready) $("status").textContent = "已填入示例问题，请点击「发送问题」提交。";
+      });
+    }
+    $("stats-panel").addEventListener("toggle", () => {
+      if ($("stats-panel").open) loadStats();
+    });
+    $("stats-refresh").addEventListener("click", loadStats);
+    $("stats-window").addEventListener("change", () => {
+      if ($("stats-panel").open) loadStats();
+    });
     loadKnowledgeBases();
   </script>
 </body>
