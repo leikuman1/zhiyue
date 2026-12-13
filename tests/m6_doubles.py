@@ -228,6 +228,8 @@ class Language(Client):
 
     def comparison_answer(self, payload):
         assert {"question", "question_rewritten", "headers", "rows"} <= payload.keys()
+        if self.owner.bad_table:
+            return "这是一段没有合法对比表的输出。"
         rows = []
         for row in payload["rows"]:
             dimension = row["dimension"]
@@ -246,6 +248,11 @@ class Language(Client):
             assert source not in rows[0][1]
             rows[0][1] += f" {source}"
             self.owner.foreign_cite = source
+        if self.owner.insert_cross_dim_cite:
+            other_dim = CITE.search(rows[1][1])[0]
+            assert other_dim not in rows[0][1]
+            rows[0][1] += f" {other_dim}"
+            self.owner.cross_dim_cite = other_dim
         return table(payload["headers"], rows)
 
     @staticmethod
@@ -271,8 +278,12 @@ class Language(Client):
 
 class Providers:
     def __init__(self):
-        self.bad_plan = self.insert_cross_cite = self.rerank_fails = self.orthogonal_queries = False
-        self.foreign_cite = self.rewrite_question = None
+        self.reset()
+
+    def reset(self):
+        self.bad_plan = self.bad_table = self.insert_cross_cite = self.insert_cross_dim_cite = False
+        self.rerank_fails = self.orthogonal_queries = False
+        self.foreign_cite = self.cross_dim_cite = self.rewrite_question = None
         self.rewrite_documents = []
         self.relevant_score = .9
         self.completions = []

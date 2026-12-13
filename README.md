@@ -2,7 +2,7 @@
 
 面向学术论文 PDF 的全链路可信知识库问答与多篇对比系统。**不依赖 LangChain**，基于 **Python / FastAPI / PostgreSQL 16 + pgvector / PyMuPDF / BGE-M3 / BGE-Reranker-v2-m3** 从零实现双栏版式解析、结构化切分、混合检索与重排、多轮指代改写、可信拒答与引用核验、多篇论文对比 Agent，以及配置可复现的固定样本评测体系。
 
-当前已完成 **M0 ～ M8** 全部阶段开发、解析/混合检索质量专项修复（`pymupdf-2col-v2` + `fts-rrf-v1`）及 **Phase 1–5 工程化小重构**（详见 [工程化小重构记录](docs/refactor/README.md)）。全量非 `smoke` 离线/数据库集成与 UI 回归测试（`uv run pytest -ra -m "not smoke"`）实测 **`570 passed / 0 failed`**（1 项因 Windows 非管理员无 symlink 权限跳过），另含 **9 项**需外部模型 key 的 `smoke` 冒烟用例（总计 580 项）。
+当前已完成 **M0 ～ M8** 全部阶段开发、解析/混合检索质量专项修复（`pymupdf-2col-v2` + `fts-rrf-v1`）及 **Phase 1–6 工程化小重构**（详见 [工程化小重构记录](docs/refactor/README.md)）。测试套件按业务域收口为 7 个核心文件 + 1 个真实模型冒烟文件，全量非 `smoke` 回归（`uv run pytest -ra -m "not smoke"`，含 PostgreSQL/pgvector 临时 schema 集成与 Node.js UI 验收）实测 **`103 passed / 0 failed`（约 58 秒）**，另含 **5 项**需外部模型 key 的 `smoke` 冒烟用例。
 
 ---
 
@@ -286,27 +286,24 @@ uv run python -m app.ingest.cleanup --delete
 
 ### 运行测试
 
-数据库测试需要可连接的 PostgreSQL/pgvector（以随机临时 schema 隔离并在结束后清理，连接失败直接报错不 skip）；**9 项 `smoke` 真实模型冒烟测试**需消耗外部模型 API 额度，在缺少对应 key 时自动 skip。
+数据库测试需要可连接的 PostgreSQL/pgvector（以随机临时 schema 隔离并在结束后清理，连接失败直接报错不 skip）；**5 项 `smoke` 真实模型冒烟测试**需消耗外部模型 API 额度，在缺少对应 key 时自动 skip。
 
 ```powershell
-# 全量非 smoke 离线/数据库集成与 UI 回归测试（570 passed, 1 skipped, 9 deselected / 0 failed）
+# 全量非 smoke 离线/数据库集成与 UI 回归测试（103 passed, 5 deselected / 0 failed，约 58s）
 uv run pytest -ra -m "not smoke"
 
-# 运行全部测试（含 9 项真实外部模型冒烟测试）
+# 运行全部测试（含 5 项真实外部模型冒烟测试）
 uv run pytest
 
-# 仅运行真实模型冒烟测试（9 项）
+# 仅运行真实模型冒烟测试（5 项）
 uv run pytest -m smoke
 
-# 各阶段验收与工程化重构测试示例
-uv run pytest tests/test_m2_acceptance.py -q
-uv run pytest tests/test_m3_acceptance.py -q
-uv run pytest tests/test_m4_acceptance.py -q
-uv run pytest tests/test_m5_acceptance.py -q
-uv run pytest tests/test_m6_acceptance.py -q -s
-uv run pytest tests/test_m7_*.py -q
-uv run pytest tests/test_m8_acceptance.py -q
-uv run pytest tests/test_refactor_phase*.py -q
+# 按业务域运行测试
+uv run pytest tests/test_core.py tests/test_model_clients.py -q
+uv run pytest tests/test_ingest.py -q
+uv run pytest tests/test_qa.py -q
+uv run pytest tests/test_comparison.py -q
+uv run pytest tests/test_api.py tests/test_evaluation.py -q
 ```
 
 ---
@@ -328,7 +325,7 @@ zhiyue/
 ├─ prompts/         # 版本化 Prompt 模板（answer / rewrite / sufficiency / plan / coverage / compare）
 ├─ migrations/      # PostgreSQL + pgvector 增量 SQL 迁移脚本
 ├─ eval/            # 合成与真实评测样本、评分配置、工具脚本及 README
-├─ tests/           # 580 项单元测试、接口测试、阶段验收测试、重构回归与真实模型冒烟测试
+├─ tests/           # 按业务域组织的 8 个测试文件（103 项核心回归 + 5 项真实模型冒烟）
 ├─ docs/            # M0～M8 设计文档、验收记录与工程化重构记录（docs/refactor/）
 ├─ data/files/      # 本地原文存储目录（内容寻址）
 ├─ docker-compose.yml
@@ -352,4 +349,4 @@ zhiyue/
 | M7 | 固定样本评测、阈值校准与日常可观测 | [M7-评测与可观测.md](docs/M7-评测与可观测.md) · [M7-验收记录.md](docs/M7-验收记录.md) · [M7-real-acceptance.md](docs/M7-real-acceptance.md) · [eval/README.md](eval/README.md) |
 | M8 | 批量上传、批次进度查询与一键重试 | [M8-批量上传.md](docs/M8-批量上传.md) |
 | 质量修复 | `pymupdf-2col-v2` 解析修复与 `fts-rrf-v1` 混合检索复验 | [fix-quality-acceptance.md](docs/fix-quality-acceptance.md) |
-| 工程重构 | 存储相对路径、连接池复用、双语 Prompt/并发对比与演示安全护栏 | [工程化小重构记录（Phase 1–5）](docs/refactor/README.md) |
+| 工程重构 | 存储相对路径、连接池复用、双语 Prompt/并发对比、演示护栏与测试收口 | [工程化小重构记录（Phase 1–6）](docs/refactor/README.md) |

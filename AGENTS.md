@@ -17,29 +17,27 @@
 - 不用 LangChain；模型调用只走 providers，超时/429/5xx 最多额外重试 3 次。
 - 入库 Worker：`uv run python -m app.worker`（默认一个；其他终端同命令可启动更多）。
 - M2 默认策略 `pymupdf-2col-v2` / `struct-v1`，计数器 `estimate-v1`；历史 M1 及 M2 v1 快照仍支持重跑，已有文档可用新配置重建。
-- M2 验收：`uv run pytest tests/test_m2_acceptance.py -q`；合成 PDF 仅验证布局回归，真实论文质量待补。
+- M2 验收：`uv run pytest tests/test_ingest.py -q`；合成 PDF 仅验证布局回归，真实论文质量待补。
 - M2 扫描件不做 OCR，存为 low_quality；已有当前版本保持可用，手填标题不覆盖。
 - 无引用文件：`uv run python -m app.ingest.cleanup` 只列出；停止 API/Worker 后加 `--delete` 清理。
 - 软删除保留已引用文件、片段和批次记录；物理清理策略待定。
 - M3 最小问答界面：`/qa`；问答接口支持 JSON / SSE，`final` 替换已流出的全文以修正引用。
-- M3 验收：`uv run pytest tests/test_m3_acceptance.py -q`；10 篇 / 20 问为合成回归，真实论文人工质量验收待补。
+- M3–M5 验收：`uv run pytest tests/test_qa.py -q`；合成回归覆盖检索重排、多轮改写与可信拒答，真实论文人工质量验收见 `docs/M7-real-acceptance.md` 与 `docs/fix-quality-acceptance.md`。
 - M3 默认 PostgreSQL 全文排序 + 向量 RRF 混合召回 30 / Rerank 6 / 上下文 3000，语言跟随提问；引用仅提供片段预览。历史快照未设检索策略时用纯向量。
 - M4：`REWRITE_MODEL` 单独选模型，复用 LLM 连接；旧 .env 未设时回退 LLM_MODEL；首轮不改写。
-- M4 验收：`uv run pytest tests/test_m4_acceptance.py -q`；15 段合成多轮回归，真实人工质量验收待补。
-- M4 人工评测：`uv run python tests/manual_m4.py --run data/m4-review.json`；填写 ratings 后以 `--score` 校验阈值。
 - M4 历史最多 4 轮 / 1000 token、assistant 每条 300；生成不带历史；失败记 rewrite_failed。
 - M4 scope 为本轮实际范围；省略 scope 自动解析指代，显式 scope 优先；`empty: true` 表示交集为空。
-- M5 验收：`uv run pytest tests/test_m5_acceptance.py -q`；8 个不可答 / M3 同批 20 问 / 3 个部分充分为合成回归，真实人工质量及正式校准留待 M7。
 - M5：`SUFFICIENCY_MODEL` 独立配置，未设回退 REWRITE_MODEL，复用 LLM 连接；初始阈值 0.1 未校准，换 Rerank 模型须重新校准并归档新配置。
 - M5 空范围不调模型；Rerank 降级/关闭不走分数闸门；充分性失败放行；`related` 为可能相关片段，不计正常证据引用，无引用显示 unsupported_answer 警告。
-- M6 验收：`uv run pytest tests/test_m6_acceptance.py -q -s`，输出 6 条合成对比准确率、普通链路基线、缺失格比例和 3×3 P95；真实论文质量与外部模型延迟待单独复测。
+- M6 验收：`uv run pytest tests/test_comparison.py -q`，验证多篇对比准确率、基线增益、并发确定性与引用校验；真实论文质量与外部模型延迟待单独复测。
 - M6：规划和覆盖复用 SUFFICIENCY_MODEL，最多补检索 2 轮、总计 12 次；`/qa` 展示 SSE 进度，宽表横向滚动，最终按格校验引用。
 - M7：`uv run python -m app.evaluation run --mock` 跑 30 条普通链路合成评测；真实模型去掉 `--mock`，独立设置 JUDGE_MODEL。
-- M7 验收：`uv run pytest tests/test_m7_*.py -q`；真实语料人工核对、10 条评分复核和正式阈值校准仍需人工完成，见 `eval/README.md`。
+- M7 验收：`uv run pytest tests/test_evaluation.py tests/test_api.py -q`；真实语料人工核对、10 条评分复核和正式阈值校准仍需人工完成，见 `eval/README.md`。
 - M7：报告/复核表在 `eval/reports/`；`compare` 逐题对比，`review` 校验人工结果，`calibrate` 输出新 YAML 与不可变配置快照。
 - M7：`GET /qa_records` 支持过滤分页；`GET /stats?window=24h|7d`；时间取 UUIDv7 毫秒，直接聚合历史问答。
 - M8：`POST /kbs/{kb_id}/documents:batch` 接收 `files` 和可选的 `config`；默认最多 20 个文件，multipart 请求体最多 500 MiB，两项均可用环境变量配置。
-- M8：`GET /kbs/{kb_id}/batches` 列出批次；`GET /batches/{batch_id}` 查询进度；`POST /batches/{batch_id}/retry` 重试失败任务。验收：`uv run pytest tests/test_m8_acceptance.py -q`。
+- M8：`GET /kbs/{kb_id}/batches` 列出批次；`GET /batches/{batch_id}` 查询进度；`POST /batches/{batch_id}/retry` 重试失败任务。验收：`uv run pytest tests/test_ingest.py -q`。
+- 测试目录约定：`tests/` 按业务域收口为 8 个核心文件（`test_core.py`、`test_model_clients.py`、`test_ingest.py`、`test_qa.py`、`test_comparison.py`、`test_api.py`、`test_evaluation.py` 与 `test_external_smoke.py`），复用 `conftest.py` / `support.py` 与 module 级 fixture，禁止用 `@pytest.mark.parametrize` 机械刷条数。
 - 存储与异常：`LocalFileStore` 默认目录由 `DATA_DIR` 控制（默认 `data/files`），仓库内落库为 POSIX 相对路径；Worker 与清理工具通过 `resolve_stored_path` 兼容历史绝对路径。领域异常统一为 `app.core.errors.AppError`（`IngestError` 为向后兼容别名）。
 - 连接池与复用：FastAPI `lifespan` 管理懒初始化 `psycopg_pool` 连接池（`DB_POOL_MIN_SIZE`/`DB_POOL_MAX_SIZE`/`DB_POOL_TIMEOUT`）与应用级 `Providers` 共享 `httpx.Client` 池，`.env` 进程内仅读盘一次。
 - 问答与并发对比：默认配置使用双语 `prompts/answer-v2.txt`（保留 `answer-v1.txt` 不可变）；`app/qa/service.py` 采用 Pydantic v2 严格配置校验；M6 对比 Agent 在 Round 0 与 Round 1–2 使用有界线程池并发检索并由主线程按确定顺序合并结果。
