@@ -637,3 +637,52 @@ def test_explicit_stage_logged_and_not_forwarded(caplog):
         ("sufficiency", "model_failed"),
         ("stream_abort", "model_closed"),
     ]
+
+
+def test_llm_disable_thinking_toggle_and_env(monkeypatch):
+    seen: list[dict] = []
+    stream_body = _sse(_delta("ok", "stop"), "[DONE]")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        seen.append(body)
+        if body.get("stream"):
+            return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=stream_body)
+        return _complete_response(request)
+
+    # Default off: no thinking field sent.
+    with _client(LLMClient, handler) as llm:
+        llm.complete(MESSAGES, temperature=0)
+        list(llm.stream(MESSAGES, temperature=0))
+    assert all("thinking" not in body for body in seen)
+
+    # Enabled: sends thinking={"type": "disabled"} unless explicitly overridden.
+    seen.clear()
+    with _client(LLMClient, handler, disable_thinking=True) as llm:
+        llm.complete(MESSAGES, temperature=0)
+        list(llm.stream(MESSAGES, temperature=0))
+        llm.complete(MESSAGES, thinking={"type": "enabled"})
+    assert seen[0]["thinking"] == {"type": "disabled"}
+    assert seen[1]["thinking"] == {"type": "disabled"}
+    assert seen[2]["thinking"] == {"type": "enabled"}
+
+    # Environment variable parsing and Providers propagation.
+    monkeypatch.setenv("LLM_BASE_URL", "https://thinking.test/v1")
+    monkeypatch.setenv("LLM_API_KEY", "secret-key")
+    monkeypatch.setenv("LLM_MODEL", "deepseek-flash")
+    monkeypatch.setenv("LLM_DISABLE_THINKING", "1")
+    with LLMClient.from_env(transport=httpx.MockTransport(handler)) as env_llm:
+        assert env_llm.disable_thinking is True
+    pool = qa.Providers()
+    try:
+        with pool.llm({"model": "deepseek-flash"}) as pooled_llm:
+            assert pooled_llm.disable_thinking is True
+    finally:
+        pool.close()
+
+    monkeypatch.setenv("LLM_DISABLE_THINKING", "0")
+    with LLMClient.from_env(transport=httpx.MockTransport(handler)) as env_llm:
+        assert env_llm.disable_thinking is False
+
+    with pytest.raises(ValueError, match="disable_thinking"):
+        _client(LLMClient, handler, disable_thinking="yes")

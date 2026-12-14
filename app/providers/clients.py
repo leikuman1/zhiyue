@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+import os
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -12,6 +14,8 @@ from app.providers.base import (
     transport_error, usage_of,
 )
 from app.providers.types import EmbedResult, LLMChunk, LLMResult, RerankResult
+
+_TRUE_VALUES = frozenset({"1", "true", "yes", "on"})
 
 
 class EmbeddingClient(BaseClient):
@@ -102,6 +106,20 @@ class LLMClient(BaseClient):
     ENV_PREFIX = "LLM"
     STAGE = "generate"
 
+    def __init__(self, *args, disable_thinking: bool = False, **kwargs):
+        if not isinstance(disable_thinking, bool):
+            raise ValueError("disable_thinking must be a boolean")
+        super().__init__(*args, **kwargs)
+        self.disable_thinking = disable_thinking
+
+    @classmethod
+    def env_kwargs(cls, dotenv_path: str | Path | None = None, **overrides) -> dict[str, Any]:
+        kwargs = super().env_kwargs(dotenv_path, **overrides)
+        if "disable_thinking" not in overrides:
+            raw = os.getenv(f"{cls.ENV_PREFIX}_DISABLE_THINKING", "")
+            kwargs["disable_thinking"] = raw.strip().lower() in _TRUE_VALUES
+        return kwargs
+
     def _payload(self, messages: list[dict[str, Any]], params: dict, *, stream: bool) -> dict:
         if not isinstance(messages, list) or not messages:
             raise ValueError("messages must be a nonempty list")
@@ -114,6 +132,8 @@ class LLMClient(BaseClient):
             if "max_tokens" in options or "max_completion_tokens" in options:
                 raise ValueError("Use only one output token limit")
             options["max_tokens"] = options.pop("max_output_tokens")
+        if self.disable_thinking and "thinking" not in options:
+            options["thinking"] = {"type": "disabled"}
         payload = {**options, "model": self.model, "messages": messages, "stream": stream}
         if stream:
             payload["stream_options"] = {"include_usage": True}
