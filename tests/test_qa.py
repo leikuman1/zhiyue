@@ -1089,5 +1089,5 @@ renderFinal({
 assert.equal($("answer").querySelectorAll("table.comparison-table").length, 1);
 assert.equal($("answer").querySelectorAll("button.citation").length, 3);
 """
-    proc = subprocess.run([node, "-e", harness], capture_output=True, text=True, timeout=15)
+    proc = subprocess.run([node], input=harness, capture_output=True, text=True, timeout=15, encoding="utf-8")
     assert proc.returncode == 0, f"Node harness failed:\nSTDOUT: {proc.stdout}\nSTDERR: {proc.stderr}"

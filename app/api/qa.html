@@ -3,769 +3,1226 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>智阅 · 基础问答</title>
+  <title>智阅 · 学术论文可信问答</title>
   <style>
-    :root { color-scheme: light; font-family: system-ui, "Microsoft YaHei", sans-serif; color: #233144; background: #f4f6f9; }
+    :root {
+      color-scheme: light;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --bg: #f4f6fa;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafd;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #142033;
+      --muted: #5f6f86;
+      --primary: #1d5bd6;
+      --primary-hover: #174ab0;
+      --primary-soft: #edf3ff;
+      --primary-border: #bfd4fb;
+      --success-bg: #ecfdf3;
+      --success-text: #166534;
+      --warn-bg: #fff8e6;
+      --warn-text: #854d0e;
+      --warn-border: #f3d796;
+      --error-bg: #fff1f2;
+      --error-text: #9f1239;
+      --error-border: #fecdd3;
+      --radius: 12px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.06);
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; }
-    main { max-width: 1120px; margin: 0 auto; padding: 32px 20px; }
-    h1 { margin: 0 0 8px; font-size: 28px; }
-    h2 { margin: 0 0 16px; font-size: 19px; }
-    p { line-height: 1.6; }
-    .muted { color: #58677b; font-size: 14px; }
-    .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; margin-top: 24px; align-items: start; }
-    .panel { background: #fff; border: 1px solid #dce2eb; border-radius: 12px; padding: 22px; min-width: 0; }
-    .stack { display: grid; gap: 20px; min-width: 0; }
-    label, legend { font-weight: 600; font-size: 14px; }
-    select, textarea { width: 100%; border: 1px solid #aebaca; border-radius: 6px; padding: 10px; background: #fff; color: inherit; font: inherit; margin: 8px 0 12px; }
-    textarea { min-height: 116px; resize: vertical; line-height: 1.6; }
-    button { font: inherit; border: 1px solid #b8c5d7; border-radius: 6px; padding: 8px 12px; background: #fff; color: #214d88; cursor: pointer; }
-    button.primary { background: #235ca3; color: #fff; border-color: #235ca3; }
-    button:disabled { opacity: .55; cursor: not-allowed; }
-    :focus-visible { outline: 3px solid #599ce3; outline-offset: 3px; }
-    fieldset { border: 0; margin: 20px 0; padding: 0; min-width: 0; }
-    legend { padding: 0; }
-    #documents { max-height: 300px; overflow-y: auto; margin-top: 12px; }
-    .document { display: flex; gap: 8px; align-items: start; padding: 8px 0; font-weight: 400; overflow-wrap: anywhere; line-height: 1.5; }
-    .document input { margin: 4px 0 0; flex-shrink: 0; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .answer, .chunk-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.85; }
-    .answer { min-height: 100px; }
-    .comparison-scroll { overflow-x: auto; margin-top: 16px; }
-    .comparison-table { border-collapse: collapse; width: 100%; white-space: normal; }
-    .comparison-table th, .comparison-table td { min-width: 9rem; padding: 8px; border: 1px solid #dce2eb; text-align: left; vertical-align: top; }
-    .comparison-table th { background: #f4f6f9; }
-    .citation { padding: 0 4px; margin: 0 2px; line-height: 1.5; font-size: inherit; vertical-align: baseline; }
-    .notice { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 6px; padding: 12px; font-size: 14px; line-height: 1.6; }
-    .error { background: #fff1f0; color: #9b2525; border: 1px solid #efc1bd; margin: 12px 0; }
-    .warning { background: #fff8e7; color: #765210; border: 1px solid #ead39d; margin: 16px 0 0; }
-    .metadata { font-size: 12px; color: #58677b; overflow-wrap: anywhere; line-height: 1.8; margin-top: 16px; }
-    .metadata div { margin: 3px 0; }
-    #chunk-info { margin: 0 0 14px; }
-    .demo-prompts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
-    .prompt-chip { font-size: 13px; padding: 5px 10px; background: #f4f7fb; border-color: #c7d5e8; }
-    .prompt-chip:hover:not(:disabled) { background: #e8f0fb; border-color: #8fb0dc; }
-    .history-header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
-    .history-header h2 { margin: 0; }
-    .history-list { display: grid; gap: 14px; }
-    .history-item { border: 1px solid #e3e8f0; border-radius: 8px; padding: 14px; background: #fafbfd; }
-    .history-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 12px; color: #58677b; margin-bottom: 8px; }
-    .history-question { font-weight: 600; margin-bottom: 6px; overflow-wrap: anywhere; }
-    .history-rewritten { font-size: 13px; margin-bottom: 8px; overflow-wrap: anywhere; }
-    .history-answer { min-height: 0; padding-top: 8px; border-top: 1px dashed #dce2eb; }
-    .history-notice { margin-top: 10px; font-size: 13px; padding: 8px 10px; }
-    .stats-panel { margin-top: 20px; }
-    .stats-summary { font-weight: 600; font-size: 16px; cursor: pointer; list-style-position: inside; }
-    .stats-body { margin-top: 16px; }
-    .stats-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
-    .stats-controls select { width: auto; min-width: 180px; margin: 0; padding: 6px 10px; }
-    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
-    .stats-card { border: 1px solid #dce2eb; border-radius: 8px; padding: 12px; background: #fafbfd; }
-    .stats-card-label { font-size: 12px; color: #58677b; margin-bottom: 4px; }
-    .stats-card-value { font-size: 20px; font-weight: 600; color: #233144; }
-    .stats-card-sub { font-size: 12px; color: #58677b; margin-top: 2px; }
-    .stats-table-wrap { overflow-x: auto; }
-    .stats-table { border-collapse: collapse; width: 100%; font-size: 14px; }
-    .stats-table th, .stats-table td { padding: 8px 10px; border: 1px solid #dce2eb; text-align: left; }
-    .stats-table th { background: #f4f6f9; }
+    html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); }
+    body { display: flex; flex-direction: column; overflow: hidden; }
+    button, select, input, textarea { font: inherit; color: inherit; }
+    button {
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 6px 12px;
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    button:hover:not(:disabled) { background: var(--surface-subtle); border-color: #94a3b8; }
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 500; }
+    button.primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+    button.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+    button.ghost:hover:not(:disabled) { background: #eef2f8; color: var(--text); }
+    button.mini { padding: 3px 8px; font-size: 12px; border-radius: 6px; }
+    button.danger { color: var(--error-text); border-color: var(--error-border); background: #fff; }
+    button.danger:hover:not(:disabled) { background: var(--error-bg); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    :focus-visible { outline: 2px solid #599ce3; outline-offset: 2px; }
     [hidden] { display: none !important; }
-    @media (max-width: 760px) { main { padding: 22px 14px; } .layout { grid-template-columns: 1fr; } .panel { padding: 18px; } }
+    .muted { color: var(--muted); font-size: 13px; }
+
+    /* Top Header */
+    .topbar {
+      height: 54px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-mark {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: linear-gradient(135deg, #1d5bd6, #3b82f6);
+      color: #fff; display: grid; place-items: center;
+      font-weight: 700; font-size: 14px; flex-shrink: 0;
+    }
+    .brand h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.01em; }
+    .brand-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .top-link {
+      font-size: 13px; color: var(--muted); text-decoration: none;
+      padding: 6px 10px; border-radius: 8px;
+    }
+    .top-link:hover { background: #eef2f8; color: var(--text); }
+
+    /* Main Workspace Shell */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* Left Sidebar */
+    .sidebar {
+      width: 332px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .sidebar-section { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+    .sidebar-section.grow {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border-bottom: 0;
+    }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .section-title { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: 0.03em; text-transform: uppercase; margin: 0; }
+    .kb-row { display: flex; gap: 6px; align-items: center; }
+    .kb-row select {
+      flex: 1; min-width: 0;
+      border: 1px solid var(--border-strong); border-radius: 8px;
+      padding: 7px 10px; background: var(--surface); font-size: 14px; font-weight: 500;
+    }
+    .kb-actions { display: flex; gap: 6px; margin-top: 8px; }
+    .kb-actions button { flex: 1; font-size: 12px; padding: 6px 8px; }
+    .inline-drawer {
+      margin-top: 10px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-subtle);
+      display: grid;
+      gap: 8px;
+    }
+    .inline-drawer input[type="text"],
+    .inline-drawer input[type="file"] {
+      width: 100%;
+      font-size: 13px;
+      padding: 6px 8px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background: #fff;
+    }
+    .inline-drawer-actions { display: flex; justify-content: flex-end; gap: 6px; }
+    fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; min-height: 0; flex: 1; }
+    legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+    .scope-pill {
+      font-size: 12px;
+      color: var(--primary);
+      background: var(--primary-soft);
+      border: 1px solid var(--primary-border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      margin: 0 0 10px;
+      line-height: 1.45;
+    }
+    .doc-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    #documents { display: grid; gap: 6px; }
+    .doc-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .doc-card:hover { border-color: #b6c6df; background: #fbfdff; }
+    .doc-card.selected { border-color: var(--primary-border); background: var(--primary-soft); }
+    .doc-card label.document {
+      flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 8px;
+      cursor: pointer; font-weight: 500; font-size: 13px; line-height: 1.45;
+    }
+    .doc-card input[type="checkbox"] { margin: 3px 0 0; flex-shrink: 0; accent-color: var(--primary); }
+    .doc-info { min-width: 0; flex: 1; display: grid; gap: 3px; }
+    .doc-title { overflow-wrap: anywhere; color: var(--text); }
+    .doc-sub { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+    .doc-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 2px; }
+    .badge {
+      display: inline-flex; align-items: center; font-size: 11px; font-weight: 500;
+      padding: 1px 6px; border-radius: 999px; border: 1px solid transparent;
+    }
+    .badge-ready { background: var(--success-bg); color: var(--success-text); }
+    .badge-pages { background: #f1f5f9; color: #475569; }
+    .badge-failed { background: var(--error-bg); color: var(--error-text); border-color: var(--error-border); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+    .badge-pending { background: var(--primary-soft); color: var(--primary); }
+    .doc-del { opacity: 0.45; padding: 2px 6px; font-size: 12px; line-height: 1.2; flex-shrink: 0; }
+    .doc-card:hover .doc-del { opacity: 1; }
+    .empty-docs {
+      padding: 18px 12px;
+      text-align: center;
+      border: 1px dashed var(--border-strong);
+      border-radius: 10px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    /* Unavailable / Failed Docs Collapsible */
+    .unavailable-details {
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-subtle);
+      padding: 8px 10px;
+    }
+    .unavailable-details summary {
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      list-style: none;
+    }
+    .unavailable-details summary::-webkit-details-marker { display: none; }
+    .unavailable-toolbar { display: flex; justify-content: flex-end; margin: 8px 0 6px; }
+    .unavailable-list { display: grid; gap: 6px; margin-top: 8px; }
+    .unavailable-item {
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      display: grid;
+      gap: 5px;
+    }
+    .unavailable-name { font-size: 12px; font-weight: 500; color: var(--text); overflow-wrap: anywhere; }
+    .unavailable-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+    .unavailable-btns { display: flex; gap: 4px; }
+
+    /* Sidebar Footer (Advanced Scope) */
+    .sidebar-footer {
+      padding: 10px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-subtle);
+      flex-shrink: 0;
+    }
+    .advanced-scope summary { font-size: 12px; color: var(--muted); cursor: pointer; font-weight: 500; }
+    .advanced-body { margin-top: 8px; display: grid; gap: 6px; }
+    .checkbox-row { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; color: var(--text); cursor: pointer; }
+    .checkbox-row input { margin-top: 2px; }
+    #session-status { margin: 0; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+
+    /* Right Main Column */
+    .main-column {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      position: relative;
+    }
+
+    /* Stats Drawer inside Main Column */
+    .stats-panel {
+      margin: 12px 20px 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 16px;
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+    }
+    .stats-summary { font-weight: 600; font-size: 13px; color: var(--muted); cursor: pointer; list-style-position: inside; }
+    .stats-body { margin-top: 12px; max-height: 36vh; overflow-y: auto; }
+    .stats-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    .stats-controls select { width: auto; min-width: 150px; padding: 5px 8px; border: 1px solid var(--border-strong); border-radius: 6px; background: #fff; font-size: 13px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .stats-card { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--surface-subtle); }
+    .stats-card-label { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+    .stats-card-value { font-size: 19px; font-weight: 700; color: var(--text); }
+    .stats-card-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .stats-table-wrap { overflow-x: auto; }
+    .stats-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+    .stats-table th, .stats-table td { padding: 6px 10px; border: 1px solid var(--border); text-align: left; }
+    .stats-table th { background: var(--surface-subtle); font-weight: 600; }
+
+    /* Chat Stage + Optional Citation Drawer */
+    .stage-wrap {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      overflow: hidden;
+    }
+    .chat-stage {
+      flex: 1;
+      min-width: 0;
+      overflow-y: auto;
+      padding: 20px 24px 24px;
+    }
+    .chat-inner {
+      max-width: 840px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+
+    /* Welcome Hero & Demo Prompts */
+    .welcome-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 26px;
+      box-shadow: var(--shadow-sm);
+    }
+    .welcome-card h2 { margin: 0 0 6px; font-size: 20px; }
+    .welcome-card p { margin: 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+    .demo-prompts {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .prompt-chip {
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      display: grid;
+      gap: 4px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.4;
+    }
+    .prompt-chip:hover:not(:disabled) {
+      background: var(--primary-soft);
+      border-color: var(--primary-border);
+      color: var(--primary);
+    }
+    .prompt-chip-sub { font-size: 12px; font-weight: 400; color: var(--muted); }
+
+    /* History & Live Turn Bubbles */
+    #history-panel { display: grid; gap: 14px; }
+    .history-header { display: flex; justify-content: space-between; align-items: center; padding: 0 2px; }
+    .history-header h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+    .history-list { display: grid; gap: 18px; }
+    .history-item { display: grid; gap: 10px; }
+    .user-turn { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+    .history-question, .live-question {
+      max-width: 85%;
+      background: var(--primary);
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 14px 14px 4px 14px;
+      font-size: 14px;
+      line-height: 1.6;
+      font-weight: 500;
+      overflow-wrap: anywhere;
+      box-shadow: var(--shadow-sm);
+    }
+    .history-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 11px; color: var(--muted); }
+    .history-rewritten {
+      font-size: 12px; color: var(--muted); background: #eef3fb;
+      padding: 4px 10px; border-radius: 8px; max-width: 85%; overflow-wrap: anywhere;
+    }
+    .assistant-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+    }
+    .answer, .chunk-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; font-size: 14.5px; }
+    .history-answer { min-height: 0; }
+    .comparison-scroll { overflow-x: auto; margin-top: 14px; }
+    .comparison-table { border-collapse: collapse; width: 100%; white-space: normal; font-size: 13.5px; }
+    .comparison-table th, .comparison-table td { min-width: 9rem; padding: 9px 11px; border: 1px solid var(--border); text-align: left; vertical-align: top; line-height: 1.6; }
+    .comparison-table th { background: var(--surface-subtle); font-weight: 600; }
+    .citation {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 0 6px; margin: 0 2px; min-height: 20px;
+      font-size: 12px; font-weight: 600; line-height: 1.4;
+      color: var(--primary); background: var(--primary-soft);
+      border: 1px solid var(--primary-border); border-radius: 999px;
+      vertical-align: baseline;
+    }
+    .citation:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .notice { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.55; }
+    .error { background: var(--error-bg); color: var(--error-text); border: 1px solid var(--error-border); margin: 8px 0 0; }
+    .warning { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); margin: 12px 0 0; }
+    .history-notice { margin-top: 10px; font-size: 12.5px; }
+    .trace-details { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 8px; }
+    .trace-details summary { font-size: 11.5px; color: var(--muted); cursor: pointer; }
+    .metadata { font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; line-height: 1.7; margin-top: 6px; }
+    .metadata div { margin: 2px 0; }
+
+    /* Right Citation Drawer */
+    .chunk-drawer {
+      width: 370px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding: 16px 18px;
+    }
+    .chunk-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding-bottom: 10px; border-bottom: 1px solid var(--border); margin-bottom: 10px;
+    }
+    .chunk-head h2 { margin: 0; font-size: 15px; }
+    #chunk-status { margin: 0 0 8px; font-size: 12px; }
+    #chunk-info {
+      margin: 0 0 12px; padding: 10px 12px; border-radius: 8px;
+      background: var(--surface-subtle); border: 1px solid var(--border);
+      font-size: 12.5px; line-height: 1.6; color: var(--text); white-space: pre-wrap;
+    }
+    .chunk-body {
+      flex: 1; min-height: 0; overflow-y: auto;
+      padding: 12px; border-radius: 10px; background: #fbfcfe; border: 1px solid var(--border);
+      font-size: 13.5px;
+    }
+
+    /* Bottom Pinned Composer */
+    .composer-dock {
+      flex-shrink: 0;
+      padding: 12px 24px 16px;
+      background: linear-gradient(to top, var(--bg) 78%, rgba(244, 246, 250, 0));
+    }
+    .composer-inner { max-width: 840px; margin: 0 auto; }
+    .composer-card {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 10px 12px 10px 14px;
+      box-shadow: var(--shadow-md);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .composer-card:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(29, 91, 214, 0.12); }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+    #question {
+      width: 100%;
+      border: 0;
+      outline: none;
+      resize: none;
+      min-height: 52px;
+      max-height: 180px;
+      padding: 2px 0;
+      background: transparent;
+      font-size: 14.5px;
+      line-height: 1.6;
+    }
+    .composer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 6px;
+      padding-top: 8px;
+      border-top: 1px solid #eef2f7;
+    }
+    .status-line { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+    .status-dot { width: 8px; height: 8px; border-radius: 999px; background: #10b981; flex-shrink: 0; }
+    .status-dot.busy { background: var(--primary); animation: pulse 1.1s infinite ease-in-out; }
+    @keyframes pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+    #status { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .composer-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .kbd-hint { font-size: 11.5px; color: var(--muted); }
+    #send { padding: 7px 16px; border-radius: 9px; font-size: 13.5px; }
+
+    @media (max-width: 980px) {
+      body { overflow: auto; }
+      .workspace { flex-direction: column; overflow: visible; }
+      .sidebar { width: 100%; border-right: 0; border-bottom: 1px solid var(--border); max-height: none; }
+      .doc-scroll { max-height: 280px; }
+      .stage-wrap { flex-direction: column; overflow: visible; }
+      .chat-stage { overflow: visible; padding: 16px 14px; }
+      .chunk-drawer { width: 100%; border-left: 0; border-top: 1px solid var(--border); }
+      .composer-dock { padding: 10px 14px 16px; }
+      .demo-prompts { grid-template-columns: 1fr; }
+      .kbd-hint { display: none; }
+    }
   </style>
 </head>
 <body>
-  <main>
-    <h1>智阅 · 基础问答</h1>
-    <p class="muted">选择知识库和检索范围，依据论文提问。回答完成后，点击引用编号查看原文片段。</p>
-    <div class="layout">
-      <aside class="panel" aria-label="检索范围">
-        <h2>检索范围</h2>
-        <label for="kb">知识库</label>
-        <select id="kb" disabled><option value="">正在加载知识库…</option></select>
-        <button id="refresh" type="button">刷新列表</button>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">智</div>
+      <div>
+        <h1>智阅 · ZhiYue</h1>
+      </div>
+      <span class="brand-sub">可信学术论文检索与多篇对比问答</span>
+    </div>
+    <div class="top-actions">
+      <button id="new-session" type="button" disabled>+ 新建会话</button>
+      <button id="stats-toggle-btn" type="button" class="ghost">统计看板</button>
+      <a class="top-link" href="/docs" target="_blank" rel="noopener">API 文档</a>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar" aria-label="知识库与论文管理">
+      <div class="sidebar-section">
+        <div class="section-head">
+          <h2 class="section-title">知识库（论文合集）</h2>
+          <button id="refresh" type="button" class="mini ghost">刷新列表</button>
+        </div>
+        <label class="sr-only" for="kb">知识库</label>
+        <div class="kb-row">
+          <select id="kb" disabled><option value="">正在加载知识库…</option></select>
+        </div>
+        <div class="kb-actions">
+          <button id="toggle-create-kb" type="button">+ 新建知识库</button>
+          <button id="toggle-upload" type="button" class="primary">+ 上传论文 PDF</button>
+        </div>
+
+        <form id="create-kb-form" class="inline-drawer" hidden>
+          <input id="new-kb-name" type="text" placeholder="知识库名称，如：大模型 RAG 论文" maxlength="200" required>
+          <input id="new-kb-desc" type="text" placeholder="简介（可选）" maxlength="400">
+          <div class="inline-drawer-actions">
+            <button id="cancel-create-kb" type="button" class="mini">取消</button>
+            <button id="submit-create-kb" type="submit" class="mini primary">创建</button>
+          </div>
+        </form>
+
+        <form id="upload-form" class="inline-drawer" hidden>
+          <input id="upload-files" type="file" accept=".pdf,application/pdf" multiple>
+          <div id="upload-status" class="muted">支持多选 PDF（单批最多 20 篇），上传后后台自动解析并向量化。</div>
+          <div class="inline-drawer-actions">
+            <button id="cancel-upload" type="button" class="mini">收起</button>
+            <button id="submit-upload" type="submit" class="mini primary">开始上传</button>
+          </div>
+        </form>
+
+        <div id="scope-error" class="notice error" role="alert" hidden></div>
+      </div>
+
+      <div class="sidebar-section grow">
         <fieldset id="scope" disabled>
           <legend>指定文档（可多选）</legend>
-          <p id="scope-summary" class="muted">未选择文档时检索整个知识库。</p>
-          <button id="clear-docs" type="button">清空选择 · 整库检索</button>
-          <label class="document"><input id="override-scope" type="checkbox">本轮强制使用选择的范围</label>
-          <p class="muted">新建会话时保存选择为默认范围。追问会自动解析指代；勾选上方选项可覆盖本轮范围。</p>
-          <div id="documents" aria-live="polite"></div>
-        </fieldset>
-        <button id="new-session" type="button" disabled>创建会话</button>
-        <p id="session-status" class="muted" role="status">尚未创建会话，首次提问时自动创建。</p>
-        <div id="scope-error" class="notice error" role="alert" hidden></div>
-      </aside>
-      <div class="stack">
-        <section class="panel" aria-labelledby="question-title">
-          <h2 id="question-title">提出问题</h2>
-          <div id="demo-prompts" class="demo-prompts" aria-label="示例提问快捷栏">
-            <span class="muted">示例提问：</span>
-            <button type="button" class="prompt-chip" data-prompt="这篇论文的核心方法架构是什么？请结合具体章节和页码说明。">1. 精准定位与页码溯源</button>
-            <button type="button" class="prompt-chip" data-prompt="它和基线方法相比有哪些主要优势？实验结果提升幅度是多少？">2. 多轮指代追问</button>
-            <button type="button" class="prompt-chip" data-prompt="请从核心方法、使用数据集和主要实验结论三个维度对比所选论文的异同。">3. 多篇论文对比 Agent</button>
-            <button type="button" class="prompt-chip" data-prompt="这些论文有没有公开商业化定价方案或具体生产环境的 GPU 集群采购成本？">4. 近域不可答拒答验证</button>
+          <div class="section-head">
+            <span class="section-title">可检索论文 <span id="ready-count"></span></span>
+            <button id="clear-docs" type="button" class="mini ghost">清空选择</button>
           </div>
-          <form id="question-form">
-            <label for="question">问题内容</label>
-            <textarea id="question" required placeholder="例如：这篇论文使用了哪些训练数据？"></textarea>
-            <div class="actions">
-              <button id="send" class="primary" type="submit" disabled>发送问题</button>
-              <span id="status" class="muted" role="status">请选择知识库。</span>
-            </div>
-          </form>
-          <div id="qa-error" class="notice error" role="alert" hidden></div>
-        </section>
-        <section class="panel" aria-labelledby="answer-title">
-          <h2 id="answer-title">回答</h2>
-          <p id="asked-question" class="muted" hidden></p>
-          <div id="answer" class="answer" aria-busy="false">回答将在这里逐步显示。</div>
-          <div id="degraded" class="notice warning" role="status" hidden></div>
-          <div id="metadata" class="metadata"></div>
-        </section>
-        <section id="chunk-panel" class="panel" aria-labelledby="chunk-title" hidden>
-          <h2 id="chunk-title" tabindex="-1">引用原文</h2>
+          <p id="scope-summary" class="scope-pill">未选择论文：检索当前知识库内全部可用论文。</p>
+          <div class="doc-scroll">
+            <div id="documents" aria-live="polite"></div>
+            <details id="unavailable-box" class="unavailable-details" hidden>
+              <summary>
+                <span id="unavailable-summary">未就绪 / 异常文档</span>
+                <span>展开 ▾</span>
+              </summary>
+              <div id="unavailable-toolbar" class="unavailable-toolbar" hidden>
+                <button id="retry-all-failed" type="button" class="mini">一键重试全部失败</button>
+              </div>
+              <div id="unavailable-list" class="unavailable-list"></div>
+            </details>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="sidebar-footer">
+        <details class="advanced-scope">
+          <summary>会话与范围高级选项</summary>
+          <div class="advanced-body">
+            <label class="checkbox-row">
+              <input id="override-scope" type="checkbox">
+              <span>本轮强制只按上方勾选范围检索（不自动继承上轮指代）</span>
+            </label>
+            <p id="session-status" role="status">尚未创建会话，首次提问时自动创建。</p>
+          </div>
+        </details>
+      </div>
+    </aside>
+
+    <main class="main-column">
+      <details id="stats-panel" class="stats-panel">
+        <summary class="stats-summary">可观测统计（问答指标与各阶段 P50/P95 延迟）</summary>
+        <div class="stats-body">
+          <div class="stats-controls">
+            <label for="stats-window" class="muted">时间窗口</label>
+            <select id="stats-window">
+              <option value="24h" selected>最近 24 小时 (24h)</option>
+              <option value="7d">最近 7 天 (7d)</option>
+            </select>
+            <button id="stats-refresh" type="button" class="mini">刷新统计</button>
+            <span id="stats-status" class="muted" role="status">展开面板即可加载统计数据。</span>
+          </div>
+          <div id="stats-error" class="notice error" role="alert" hidden></div>
+          <div id="stats-metrics" class="stats-grid" hidden></div>
+          <div id="stats-timings"></div>
+        </div>
+      </details>
+
+      <div class="stage-wrap">
+        <div id="chat-stage" class="chat-stage">
+          <div class="chat-inner">
+            <section id="welcome-panel" class="welcome-card" aria-label="快速开始">
+              <h2>依据论文提问，句句可溯源</h2>
+              <p>左侧选择一个知识库（勾选 2～5 篇论文即可自动触发多篇对比 Agent 表格）。回答结束后点击蓝色 <strong>[n]</strong> 编号，可在右侧直接核对 PDF 原文段落与页码。</p>
+              <div id="demo-prompts" class="demo-prompts" aria-label="示例提问快捷栏">
+                <button type="button" class="prompt-chip" data-prompt="这篇论文的核心方法架构是什么？请结合具体章节和页码说明。">
+                  <span>1. 精准定位与页码溯源</span>
+                  <span class="prompt-chip-sub">提取核心架构，定位具体章节与 PDF 页码</span>
+                </button>
+                <button type="button" class="prompt-chip" data-prompt="它和基线方法相比有哪些主要优势？实验结果提升幅度是多少？">
+                  <span>2. 多轮指代追问</span>
+                  <span class="prompt-chip-sub">自动补全上文指代，对比基线与量化指标</span>
+                </button>
+                <button type="button" class="prompt-chip" data-prompt="请从核心方法、使用数据集和主要实验结论三个维度对比所选论文的异同。">
+                  <span>3. 多篇论文对比 Agent</span>
+                  <span class="prompt-chip-sub">选中 2～5 篇论文，自动生成分维度带引用对比表</span>
+                </button>
+                <button type="button" class="prompt-chip" data-prompt="这些论文有没有公开商业化定价方案或具体生产环境的 GPU 集群采购成本？">
+                  <span>4. 近域不可答拒答验证</span>
+                  <span class="prompt-chip-sub">验证双层可信闸门拦截无依据问题，杜绝幻觉</span>
+                </button>
+              </div>
+            </section>
+
+            <section id="history-panel" aria-labelledby="history-title" hidden>
+              <div class="history-header">
+                <h2 id="history-title">当前会话记录</h2>
+                <span id="history-count" class="muted"></span>
+              </div>
+              <div id="history-list" class="history-list" aria-live="polite"></div>
+            </section>
+
+            <section id="live-turn-panel" aria-labelledby="answer-title" hidden>
+              <h2 id="answer-title" class="sr-only">当前回答</h2>
+              <div class="history-item">
+                <div class="user-turn">
+                  <div id="asked-question" class="live-question" hidden></div>
+                </div>
+                <div class="assistant-card">
+                  <div id="answer" class="answer" aria-busy="false">回答将在这里逐步显示。</div>
+                  <div id="degraded" class="notice warning" role="status" hidden></div>
+                  <details class="trace-details">
+                    <summary>技术追踪信息（Request / Record / Config ID）</summary>
+                    <div id="metadata" class="metadata"></div>
+                  </details>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <aside id="chunk-panel" class="chunk-drawer" aria-labelledby="chunk-title" hidden>
+          <div class="chunk-head">
+            <h2 id="chunk-title" tabindex="-1">引用原文</h2>
+            <button id="chunk-close" type="button" class="mini ghost">关闭 ×</button>
+          </div>
           <p id="chunk-status" class="muted" role="status"></p>
           <div id="chunk-error" class="notice error" role="alert" hidden></div>
-          <p id="chunk-info" class="muted"></p>
-          <div id="chunk-text" class="chunk-text"></div>
-        </section>
-        <section id="history-panel" class="panel" aria-labelledby="history-title" hidden>
-          <div class="history-header">
-            <h2 id="history-title">多轮对话历史</h2>
-            <span id="history-count" class="muted"></span>
-          </div>
-          <div id="history-list" class="history-list" aria-live="polite"></div>
-        </section>
+          <div id="chunk-info"></div>
+          <div id="chunk-text" class="chunk-text chunk-body"></div>
+        </aside>
       </div>
-    </div>
-    <details id="stats-panel" class="panel stats-panel">
-      <summary class="stats-summary">可观测统计（问答指标与各阶段延迟）</summary>
-      <div class="stats-body">
-        <div class="stats-controls">
-          <label for="stats-window">时间窗口</label>
-          <select id="stats-window">
-            <option value="24h" selected>最近 24 小时 (24h)</option>
-            <option value="7d">最近 7 天 (7d)</option>
-          </select>
-          <button id="stats-refresh" type="button">刷新统计</button>
-          <span id="stats-status" class="muted" role="status">展开面板即可加载统计数据。</span>
-        </div>
-        <div id="stats-error" class="notice error" role="alert" hidden></div>
-        <div id="stats-metrics" class="stats-grid" hidden></div>
-        <div id="stats-timings"></div>
-      </div>
-    </details>
-    <noscript><p>此页面需要启用 JavaScript 才能加载知识库和发送问题。</p></noscript>
-  </main>
-  <script>
-    "use strict";
-    const $ = (id) => document.getElementById(id);
-    const state = { busy: false, loading: false, ready: false, sessionId: null, chunkRequest: 0, chunkController: null, historyCount: 0, statsRequest: 0 };
-    const idPath = (id) => encodeURIComponent(id);
 
-    function showError(id, error) {
-      $(id).textContent = error instanceof Error ? error.message : String(error);
-      $(id).hidden = false;
+      <div class="composer-dock">
+        <div class="composer-inner">
+          <div id="qa-error" class="notice error" role="alert" hidden></div>
+          <form id="question-form" class="composer-card">
+            <label class="sr-only" for="question">问题内容</label>
+            <textarea id="question" required placeholder="输入你的论文问题…（勾选 2～5 篇论文可直接要求横向对比）"></textarea>
+            <div class="composer-bar">
+              <div class="status-line">
+                <span id="status-dot" class="status-dot" aria-hidden="true"></span>
+                <span id="status" class="muted" role="status">正在加载知识库…</span>
+              </div>
+              <div class="composer-actions">
+                <span class="kbd-hint">Enter 发送 · Shift+Enter 换行</span>
+                <button id="send" class="primary" type="submit" disabled>发送问题</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <noscript><p style="padding:20px;">此页面需要启用 JavaScript 才能加载知识库和发送问题。</p></noscript>
+
+  <script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const state = { busy: false, loading: false, ready: false, sessionId: null, chunkRequest: 0, chunkController: null, historyCount: 0, statsRequest: 0, failedTaskIds: [], readyDocCount: 0 };
+const idPath = (id) => encodeURIComponent(id);
+const showError = (id, err) => { $(id).textContent = err instanceof Error ? err.message : String(err); $(id).hidden = false; };
+const clearError = (id) => { $(id).textContent = ""; $(id).hidden = true; };
+
+function updateControls() {
+  const locked = state.busy || state.loading;
+  $("kb").disabled = locked || !$("kb").value;
+  $("refresh").disabled = locked;
+  $("scope").disabled = locked || !state.ready;
+  $("new-session").disabled = locked || !state.ready;
+  $("send").disabled = locked || !state.ready;
+  $("question").disabled = state.busy;
+  $("toggle-upload").disabled = locked || !$("kb").value;
+  $("toggle-create-kb").disabled = locked;
+  for (const b of $("demo-prompts").querySelectorAll("button")) b.disabled = state.busy;
+  $("refresh").textContent = state.loading ? "加载中…" : "刷新列表";
+  $("answer").setAttribute("aria-busy", String(state.busy));
+  if ($("status-dot").classList) $("status-dot").classList.toggle("busy", state.busy);
+}
+function documentIds() { return Array.from($("documents").querySelectorAll("input:checked"), (i) => i.value); }
+function updateScope() {
+  for (const c of $("documents").querySelectorAll(".doc-card")) {
+    const cb = c.querySelector("input");
+    if (cb && c.classList) c.classList.toggle("selected", cb.checked);
+  }
+  const n = documentIds().length;
+  $("scope-summary").textContent = n >= 2 && n <= 5
+    ? `已选 ${n} 篇论文 · 提问对比类问题将自动触发多篇对比 Agent。`
+    : n > 5 ? `已选 ${n} 篇论文（常规检索可用；多篇对比 Agent 限 2～5 篇）。`
+    : n === 1 ? "已选 1 篇论文，本会话将限定在此论文内检索。"
+    : state.readyDocCount ? `当前范围：整库（共 ${state.readyDocCount} 篇可用论文）。` : "当前知识库暂无可用论文，请先上传或重试失败任务。";
+}
+function resetAnswer() {
+  $("answer").textContent = "回答将在这里逐步显示。";
+  $("asked-question").hidden = true;
+  $("degraded").hidden = true;
+  $("metadata").replaceChildren();
+  $("live-turn-panel").hidden = true;
+  $("chunk-panel").hidden = true;
+  state.chunkRequest += 1;
+  if (state.chunkController) state.chunkController.abort();
+  clearError("qa-error");
+}
+function resetHistory() {
+  state.historyCount = 0;
+  $("history-list").replaceChildren();
+  $("history-count").textContent = "";
+  $("history-panel").hidden = true;
+  $("welcome-panel").hidden = false;
+}
+function errorMessage(data, fallback) {
+  const d = data && (data.error || data.detail || data);
+  if (typeof d === "string") return d;
+  if (Array.isArray(d)) return d.map((i) => i.msg || JSON.stringify(i)).join("；");
+  if (d && (d.code || d.message)) return [d.code, d.message].filter(Boolean).join("：");
+  return fallback;
+}
+async function request(path, options = {}) {
+  const res = await fetch(path, options);
+  if (!res.ok) {
+    let data = null;
+    try { data = await res.json(); } catch (_) {}
+    const rid = res.headers.get("X-Request-ID");
+    throw new Error(errorMessage(data, `请求失败（HTTP ${res.status}）`) + (rid ? `\n请求 ID：${rid}` : ""));
+  }
+  return res;
+}
+function post(path, body, stream = false) {
+  return request(path, { method: "POST", headers: { "Content-Type": "application/json", Accept: stream ? "text/event-stream" : "application/json" }, body: JSON.stringify(body) });
+}
+function docDisplayTitles(doc) {
+  const parsed = (doc.title || "").trim();
+  const raw = typeof doc.source_filename === "string" ? doc.source_filename.replace(/\.pdf$/i, "").trim() : "";
+  if (raw && (!parsed || (raw.toLowerCase().includes(parsed.toLowerCase()) && raw.length > parsed.length)))
+    return { primary: raw, secondary: parsed && parsed !== raw ? `解析标题：${parsed}` : "" };
+  if (parsed) return { primary: parsed, secondary: raw && raw !== parsed ? `文件：${raw}.pdf` : "" };
+  return { primary: `文档 ${String(doc.id || "").slice(0, 8)}`, secondary: "" };
+}
+function versionStatusLabel(doc) {
+  const st = doc.latest_version_status || doc.current_version_status || "unknown";
+  const err = { model_bad_request: "模型 4xx 拒绝(查额度/配置)", model_rate_limited: "模型限流", model_timeout: "模型超时", model_unavailable: "模型不可用", pdf_encrypted: "PDF 已加密", pdf_parse_failed: "PDF 解析失败", not_pdf: "非有效 PDF" };
+  if (st === "low_quality") return { text: "扫描件/文本过少（已拦截）", cls: "badge-warn" };
+  if (st === "failed") return { text: `入库失败 · ${err[doc.latest_version_error] || doc.latest_version_error || "处理失败"}`, cls: "badge-failed" };
+  if (st === "processing" || st === "pending") return { text: st === "processing" ? "正在解析入库…" : "排队等待解析…", cls: "badge-pending" };
+  return { text: "暂无可用版本", cls: "badge-warn" };
+}
+async function deleteDoc(docId, name) {
+  if (state.busy || state.loading) return;
+  if (typeof confirm === "function" && !confirm(`确定删除「${name}」吗？（软删除，不影响历史引用）`)) return;
+  clearError("scope-error");
+  try { await request(`/documents/${idPath(docId)}`, { method: "DELETE" }); await loadDocuments(); }
+  catch (e) { showError("scope-error", e); }
+}
+async function retryTasks(taskIds) {
+  if (!taskIds.length || state.busy) return;
+  clearError("scope-error");
+  $("status").textContent = `正在提交 ${taskIds.length} 个重试任务…`;
+  try {
+    for (const tid of taskIds) await request(`/tasks/${idPath(tid)}/retry`, { method: "POST" });
+    $("status").textContent = "已重新入队，后台 Worker 正在解析入库…";
+    await loadDocuments();
+    pollUntilSettled(taskIds);
+  } catch (e) { showError("scope-error", e); $("status").textContent = "重试提交失败。"; }
+}
+async function pollUntilSettled(taskIds) {
+  for (let i = 0; i < 45; i++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    let active = 0;
+    for (const tid of taskIds) {
+      try { const t = await (await request(`/tasks/${idPath(tid)}`)).json(); if (t.status === "pending" || t.status === "running") active += 1; } catch (_) {}
     }
-    function clearError(id) {
-      $(id).textContent = "";
-      $(id).hidden = true;
+    await loadDocuments();
+    if (!active) { $("status").textContent = "后台入库处理已完成，可继续提问。"; return; }
+    $("status").textContent = `后台 Worker 正在解析入库（剩余 ${active} 篇）…`;
+  }
+}
+async function loadDocuments() {
+  state.ready = false; state.sessionId = null; state.failedTaskIds = []; state.readyDocCount = 0;
+  $("session-status").textContent = "尚未创建会话，首次提问时自动创建。";
+  $("new-session").textContent = "+ 新建会话";
+  $("documents").textContent = "正在加载论文列表…";
+  $("unavailable-box").hidden = true;
+  $("unavailable-list").replaceChildren();
+  updateScope(); resetAnswer(); resetHistory();
+  if (!$("kb").value) { $("documents").textContent = "请先选择或新建知识库。"; $("ready-count").textContent = ""; return; }
+  const docs = await (await request(`/kbs/${idPath($("kb").value)}/documents`)).json();
+  if (!Array.isArray(docs)) throw new Error("文档列表响应格式不正确。");
+  $("documents").replaceChildren();
+  const readyDocs = [], otherDocs = [];
+  for (const d of docs) (d.current_version_id && d.current_version_status === "ready" ? readyDocs : otherDocs).push(d);
+  state.readyDocCount = readyDocs.length;
+  $("ready-count").textContent = `(${readyDocs.length})`;
+  for (const doc of readyDocs) {
+    const { primary, secondary } = docDisplayTitles(doc);
+    const card = mk("div", "doc-card"), label = mk("label", "document"), input = mk("input");
+    input.type = "checkbox"; input.value = doc.id; input.addEventListener("change", updateScope);
+    const info = mk("div", "doc-info");
+    info.append(mk("span", "doc-title", primary));
+    if (secondary) info.append(mk("div", "doc-sub", secondary));
+    const meta = mk("div", "doc-meta");
+    meta.append(mk("span", "badge badge-ready", "已就绪"));
+    if (doc.latest_page_count) meta.append(mk("span", "badge badge-pages", `${doc.latest_page_count} 页`));
+    info.append(meta); label.append(input, info);
+    const del = mk("button", "mini ghost doc-del", "×");
+    del.type = "button"; del.setAttribute("aria-label", `删除 ${primary}`);
+    del.addEventListener("click", () => deleteDoc(doc.id, primary));
+    card.append(label, del); $("documents").append(card);
+  }
+  if (!readyDocs.length) $("documents").append(mk("div", "empty-docs", otherDocs.length ? "暂无已就绪论文。请展开下方「未就绪 / 异常文档」重试或上传新 PDF。" : "此知识库还没有论文，点击上方「+ 上传论文 PDF」即可开始。"));
+  if (otherDocs.length) {
+    $("unavailable-summary").textContent = `未就绪 / 异常文档 (${otherDocs.length})`;
+    for (const doc of otherDocs) {
+      const { primary } = docDisplayTitles(doc), info = versionStatusLabel(doc);
+      const item = mk("div", "unavailable-item"), row = mk("div", "unavailable-row"), btns = mk("div", "unavailable-btns");
+      if (doc.latest_task_id && doc.latest_task_status === "failed") {
+        state.failedTaskIds.push(doc.latest_task_id);
+        const rb = mk("button", "mini", "重试"); rb.type = "button"; rb.addEventListener("click", () => retryTasks([doc.latest_task_id])); btns.append(rb);
+      }
+      const db = mk("button", "mini danger", "删除"); db.type = "button"; db.addEventListener("click", () => deleteDoc(doc.id, primary)); btns.append(db);
+      row.append(mk("span", `badge ${info.cls}`, info.text), btns);
+      item.append(mk("div", "unavailable-name", primary), row);
+      $("unavailable-list").append(item);
     }
-    function updateControls() {
-      const locked = state.busy || state.loading;
-      $("kb").disabled = locked || !$("kb").value;
-      $("refresh").disabled = locked;
-      $("scope").disabled = locked || !state.ready;
-      $("new-session").disabled = locked || !state.ready;
-      $("send").disabled = locked || !state.ready;
-      $("question").disabled = state.busy;
-      for (const button of $("demo-prompts").querySelectorAll("button")) button.disabled = state.busy;
-      $("refresh").textContent = state.loading ? "加载中…" : "刷新列表";
-      $("answer").setAttribute("aria-busy", String(state.busy));
+    $("unavailable-toolbar").hidden = state.failedTaskIds.length === 0;
+    $("unavailable-box").hidden = false;
+    $("unavailable-box").open = readyDocs.length === 0;
+  }
+  state.ready = true; updateScope();
+  $("status").textContent = readyDocs.length ? "已就绪，可直接输入问题或点击示例卡片提问。" : "当前无可用论文，请先上传 PDF 或重试失败任务。";
+}
+async function loadKnowledgeBases(selectId = null) {
+  state.loading = true; state.ready = false; clearError("scope-error"); updateControls();
+  try {
+    const prev = selectId != null ? String(selectId) : $("kb").value, kbs = await (await request("/kbs")).json();
+    if (!Array.isArray(kbs)) throw new Error("知识库列表响应格式不正确。");
+    $("kb").replaceChildren();
+    for (const kb of kbs) { const o = mk("option", "", kb.name || "未命名知识库"); o.value = kb.id; $("kb").append(o); }
+    if (kbs.some((kb) => String(kb.id) === prev)) $("kb").value = prev;
+    if (!kbs.length) { const o = mk("option", "", "暂无知识库（点击下方新建）"); o.value = ""; $("kb").append(o); $("status").textContent = "请先点击左侧「+ 新建知识库」并上传论文 PDF。"; }
+    await loadDocuments();
+  } catch (e) { showError("scope-error", e); $("documents").textContent = "列表加载失败，请刷新重试。"; $("status").textContent = "列表加载失败。"; }
+  finally { state.loading = false; updateControls(); }
+}
+async function createSession(ids) {
+  $("session-status").textContent = "正在创建会话…";
+  const s = await (await post(`/kbs/${idPath($("kb").value)}/sessions`, { scope: { document_ids: ids } })).json();
+  if (!s.id) throw new Error("会话响应缺少 ID。");
+  state.sessionId = s.id;
+  $("session-status").textContent = `当前会话：${s.id}`;
+  $("new-session").textContent = "+ 新建会话";
+}
+function formatScopeSummary(scope) {
+  if (!scope) return "未标注检索范围";
+  const names = new Map(Array.from($("documents").querySelectorAll("label"), (label) => [label.querySelector("input").value, label.querySelector("span").textContent]));
+  const ids = scope.document_ids || [];
+  return scope.empty ? "本轮范围交集为空，无可检索文档。" : ids.length ? `本轮已限定在：${ids.map((id) => names.get(id) || id).join("、")}` : "本轮检索整个知识库。";
+}
+function renderMetadata(data) {
+  if (data.scope) {
+    let hint = $("metadata").querySelector('[data-key="scope"]');
+    if (!hint) { hint = mk("div"); hint.dataset.key = "scope"; $("metadata").append(hint); }
+    hint.textContent = formatScopeSummary(data.scope);
+  }
+  for (const [key, label] of [["request_id", "请求 ID"], ["qa_record_id", "问答记录 ID"], ["config_id", "配置 ID"]]) {
+    if (data[key] == null) continue;
+    let row = $("metadata").querySelector(`[data-key="${key}"]`);
+    if (!row) { row = mk("div"); row.dataset.key = key; $("metadata").append(row); }
+    row.textContent = `${label}：${data[key]}`;
+  }
+}
+function renderFinal(data) {
+  if (typeof data.answer !== "string" || !Array.isArray(data.citations)) throw new Error("最终回答响应格式不正确。");
+  const citations = new Map();
+  for (const c of data.citations) {
+    const id = Number(c.cite_id);
+    if (Number.isSafeInteger(id) && id > 0 && typeof c.chunk_id === "string" && c.chunk_id) citations.set(id, c);
+  }
+  const answer = $("answer");
+  answer.replaceChildren();
+  const degraded = Array.isArray(data.degraded) ? data.degraded : [];
+  const fallback = degraded.includes("generation_failed");
+  function appendCitations(parent, value) {
+    function appendText(text) { const n = document.createElement("span"); n.textContent = text; parent.append(n); }
+    let offset = 0;
+    for (const m of value.matchAll(/\[(\d+)\]/g)) {
+      appendText(value.slice(offset, m.index));
+      const atStart = m.index === 0;
+      const blockHeading = value.slice(m.index).startsWith(`${m[0]} 论文：`) && (atStart || value.slice(0, m.index).endsWith("\n\n"));
+      const cand = citations.get(Number(m[1]));
+      const relatedHeading = atStart || value[m.index - 1] === "\n";
+      const citation = (!fallback || blockHeading) && (cand?.role !== "related" || relatedHeading) ? cand : undefined;
+      const marker = document.createElement(citation ? "button" : "span");
+      marker.textContent = m[0];
+      if (citation) {
+        marker.type = "button";
+        marker.className = "citation";
+        marker.setAttribute("aria-label", `${citation.role === "related" ? "查看可能相关片段" : "查看引用"} ${citation.cite_id} 的原文`);
+        marker.addEventListener("click", () => showChunk(citation));
+      }
+      parent.append(marker);
+      offset = m.index + m[0].length;
     }
-    function documentIds() {
-      return Array.from($("documents").querySelectorAll("input:checked"), (input) => input.value);
-    }
-    function updateScope() {
-      const count = documentIds().length;
-      $("scope-summary").textContent = count ? `已选择 ${count} 篇文档，新建会话或强制覆盖时使用这些文档。` : "未选择文档：检索整个知识库。";
-    }
-    function resetAnswer() {
-      $("answer").textContent = "回答将在这里逐步显示。";
-      $("asked-question").hidden = true;
-      $("degraded").hidden = true;
-      $("metadata").replaceChildren();
-      $("chunk-panel").hidden = true;
-      state.chunkRequest += 1;
-      if (state.chunkController) state.chunkController.abort();
-      clearError("qa-error");
-    }
-    function resetHistory() {
-      state.historyCount = 0;
-      $("history-list").replaceChildren();
-      $("history-count").textContent = "";
-      $("history-panel").hidden = true;
-    }
-    function errorMessage(data, fallback) {
-      const detail = data && (data.error || data.detail || data);
-      if (typeof detail === "string") return detail;
-      if (Array.isArray(detail)) return detail.map((item) => item.msg || JSON.stringify(item)).join("；");
-      if (detail && (detail.code || detail.message)) return [detail.code, detail.message].filter(Boolean).join("：");
-      return fallback;
-    }
-    async function request(path, options = {}) {
-      const response = await fetch(path, options);
-      if (!response.ok) {
-        let data = null;
-        try { data = await response.json(); } catch (_) { /* 非 JSON 错误使用 HTTP 状态。 */ }
-        const requestId = response.headers.get("X-Request-ID");
-        throw new Error(errorMessage(data, `请求失败（HTTP ${response.status}）`) + (requestId ? `\n请求 ID：${requestId}` : ""));
-      }
-      return response;
-    }
-    async function post(path, body, stream = false) {
-      return request(path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": stream ? "text/event-stream" : "application/json" },
-        body: JSON.stringify(body)
-      });
-    }
-    async function loadDocuments() {
-      state.ready = false;
-      state.sessionId = null;
-      $("session-status").textContent = "尚未创建会话，首次提问时自动创建。";
-      $("new-session").textContent = "创建会话";
-      $("documents").textContent = "正在加载文档…";
-      updateScope();
-      resetAnswer();
-      resetHistory();
-      if (!$("kb").value) {
-        $("documents").textContent = "请先选择知识库。";
-        return;
-      }
-      const response = await request(`/kbs/${idPath($("kb").value)}/documents`);
-      const documents = await response.json();
-      if (!Array.isArray(documents)) throw new Error("文档列表响应格式不正确。");
-      $("documents").replaceChildren();
-      for (const doc of documents) {
-        const label = document.createElement("label");
-        label.className = "document";
-        const input = document.createElement("input");
-        input.type = "checkbox";
-        input.value = doc.id;
-        input.disabled = !doc.current_version_id || doc.current_version_status !== "ready";
-        input.addEventListener("change", updateScope);
-        const text = document.createElement("span");
-        text.textContent = (doc.title || "未命名文档") + (input.disabled ? "（暂无可用版本）" : "");
-        label.append(input, text);
-        $("documents").append(label);
-      }
-      if (!documents.length) $("documents").textContent = "此知识库暂无文档，请先完成文档入库。";
-      state.ready = true;
-      $("status").textContent = "可以提问，也可以在同一会话中继续追问。";
-    }
-    async function loadKnowledgeBases() {
-      state.loading = true;
-      state.ready = false;
-      clearError("scope-error");
-      updateControls();
-      try {
-        const previous = $("kb").value;
-        const response = await request("/kbs");
-        const kbs = await response.json();
-        if (!Array.isArray(kbs)) throw new Error("知识库列表响应格式不正确。");
-        $("kb").replaceChildren();
-        for (const kb of kbs) {
-          const option = document.createElement("option");
-          option.value = kb.id;
-          option.textContent = kb.name || "未命名知识库";
-          $("kb").append(option);
-        }
-        if (kbs.some((kb) => String(kb.id) === previous)) $("kb").value = previous;
-        if (!kbs.length) {
-          const option = document.createElement("option");
-          option.value = "";
-          option.textContent = "暂无知识库";
-          $("kb").append(option);
-          $("status").textContent = "请先创建知识库并完成文档入库。";
-        }
-        await loadDocuments();
-      } catch (error) {
-        showError("scope-error", error);
-        $("documents").textContent = "列表加载失败，请刷新重试。";
-        $("status").textContent = "列表加载失败。";
-      } finally {
-        state.loading = false;
-        updateControls();
-      }
-    }
-    async function createSession(ids) {
-      $("session-status").textContent = "正在创建会话…";
-      const response = await post(`/kbs/${idPath($("kb").value)}/sessions`, { scope: { document_ids: ids } });
-      const session = await response.json();
-      if (!session.id) throw new Error("会话响应缺少 ID。");
-      state.sessionId = session.id;
-      $("session-status").textContent = `当前会话：${session.id}`;
-      $("new-session").textContent = "新建会话";
-    }
-    function formatScopeSummary(scope) {
-      if (!scope) return "未标注检索范围";
-      const names = new Map(Array.from($("documents").querySelectorAll("label"), (label) => [label.querySelector("input").value, label.querySelector("span").textContent]));
-      const ids = scope.document_ids || [];
-      return scope.empty ? "本轮范围交集为空，无可检索文档。" : ids.length ? `本轮已限定在：${ids.map((id) => names.get(id) || id).join("、")}` : "本轮检索整个知识库。";
-    }
-    function renderMetadata(data) {
-      if (data.scope) {
-        let hint = $("metadata").querySelector('[data-key="scope"]');
-        if (!hint) { hint = document.createElement("div"); hint.dataset.key = "scope"; $("metadata").append(hint); }
-        hint.textContent = formatScopeSummary(data.scope);
-      }
-      for (const [key, label] of [["request_id", "请求 ID"], ["qa_record_id", "问答记录 ID"], ["config_id", "配置 ID"]]) {
-        if (data[key] == null) continue;
-        let row = $("metadata").querySelector(`[data-key="${key}"]`);
-        if (!row) {
-          row = document.createElement("div");
-          row.dataset.key = key;
-          $("metadata").append(row);
-        }
-        row.textContent = `${label}：${data[key]}`;
-      }
-    }
-    function renderFinal(data) {
-      if (typeof data.answer !== "string" || !Array.isArray(data.citations)) throw new Error("最终回答响应格式不正确。");
-      const citations = new Map();
-      for (const citation of data.citations) {
-        const id = Number(citation.cite_id);
-        if (Number.isSafeInteger(id) && id > 0 && typeof citation.chunk_id === "string" && citation.chunk_id) citations.set(id, citation);
-      }
-      // 以服务端校验后的全文替换流式草稿，仅为合法引用创建按钮。
-      const answer = $("answer");
-      answer.replaceChildren();
-      const degraded = Array.isArray(data.degraded) ? data.degraded : [];
-      const fallback = degraded.includes("generation_failed");
-      function appendCitations(parent, value) {
-        function appendText(text) {
-          const node = document.createElement("span");
-          node.textContent = text;
-          parent.append(node);
-        }
-        let offset = 0;
-        for (const match of value.matchAll(/\[(\d+)\]/g)) {
-          appendText(value.slice(offset, match.index));
-          const atStart = match.index === 0;
-          const blockHeading = value.slice(match.index).startsWith(`${match[0]} 论文：`)
-            && (atStart || value.slice(0, match.index).endsWith("\n\n"));
-          const candidate = citations.get(Number(match[1]));
-          // 拒答仅绑定每行开头的 related 编号。
-          const relatedHeading = atStart || value[match.index - 1] === "\n";
-          const citation = (!fallback || blockHeading) && (candidate?.role !== "related" || relatedHeading) ? candidate : undefined;
-          const marker = document.createElement(citation ? "button" : "span");
-          marker.textContent = match[0];
-          if (citation) {
-            marker.type = "button";
-            marker.className = "citation";
-            marker.setAttribute("aria-label", `${citation.role === "related" ? "查看可能相关片段" : "查看引用"} ${citation.cite_id} 的原文`);
-            marker.addEventListener("click", () => showChunk(citation));
-          }
-          parent.append(marker);
-          offset = match.index + match[0].length;
-        }
-        appendText(value.slice(offset));
-      }
-      if (!data.comparison || fallback || !renderComparisonTable(answer, data.answer, appendCitations)) {
-        appendCitations(answer, data.answer);
-      }
-      const labels = {
-        rewrite_failed: "追问改写失败，已用原问题继续检索。",
-        rerank_failed: "重排失败，已使用向量召回结果。",
-        sufficiency_failed: "部分证据的充分性未能确认，请结合原文核对。",
-        plan_failed: "对比规划失败，已改用普通问答。",
-        cross_paper_citation_removed: "对比表中引用其他论文的编号已移除。",
-        invalid_citation_removed: "回答中的非法引用已移除。",
-        no_citation: "回答没有合法引用。",
-        generation_failed: "答案未生成，以下内容为检索到的证据片段。"
-      };
-      const notices = degraded.map((code) => labels[code] || `降级提示：${code}`);
-      if (data.warning === "unsupported_answer") notices.push("此回答未能关联到原文，请谨慎参考");
-      if (data.citations.some((citation) => citation.role === "related")) notices.push("可能相关片段仅供参考，不作为回答证据。");
-      $("degraded").textContent = notices.join("\n");
-      $("degraded").hidden = notices.length === 0;
-      renderMetadata(data);
-    }
-    function renderComparisonTable(parent, answer, appendCitations) {
-      const lines = answer.split("\n");
-      const start = lines.findIndex(line => line.startsWith("|"));
-      if (start < 1) return false;
-      const grid = lines.slice(start).map(line => {
-        if (!line.startsWith("|") || !line.endsWith("|")) return [];
-        const cells = [];
-        let cell = "";
-        for (const token of line.slice(1).match(/\\[\\|]|[^]/g)) {
-          if (token === "|") { cells.push(cell.trim()); cell = ""; }
-          else cell += token.length === 2 ? token[1] : token;
-        }
-        return cells;
-      });
-      const [headers, separator, ...rows] = grid;
-      if (!rows.length || headers.length < 3 || !grid.every(row => row.length === headers.length)
-          || !separator.every(cell => /^---$/.test(cell))) return false;
-      const summary = document.createElement("div");
-      appendCitations(summary, lines.slice(0, start).join("\n").trim());
-      const scroll = document.createElement("div");
-      scroll.className = "comparison-scroll";
-      scroll.tabIndex = 0;
-      scroll.setAttribute("aria-label", "论文对比表，可横向滚动");
-      const table = document.createElement("table");
-      table.className = "comparison-table";
-      function appendRow(section, values, header) {
-        const row = document.createElement("tr");
-        values.forEach((value, i) => {
-          const label = header || i === 0;
-          const cell = document.createElement(label ? "th" : "td");
-          if (label) { cell.scope = header ? "col" : "row"; cell.textContent = value; }
-          else appendCitations(cell, value);
-          row.append(cell);
-        });
-        section.append(row);
-      }
-      const head = document.createElement("thead"), body = document.createElement("tbody");
-      appendRow(head, headers, true);
-      rows.forEach(row => appendRow(body, row, false));
-      table.append(head, body);
-      scroll.append(table);
-      parent.append(summary, scroll);
-      return true;
-    }
-    // 按行解析 SSE，保留跨网络分块的 UTF-8、换行和多行 data。
-    async function readSSE(response, onEvent) {
-      if (!response.body) throw new Error("当前浏览器无法读取流式响应。");
-      if (!(response.headers.get("Content-Type") || "").toLowerCase().includes("text/event-stream")) throw new Error("服务器未返回 SSE 流。");
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "", event = "message", data = [], terminal = false;
-      function dispatch() {
-        if (data.length) terminal = onEvent(event, JSON.parse(data.join("\n"))) === true;
-        event = "message";
-        data = [];
-      }
-      function line(value) {
-        if (!value) { dispatch(); return; }
-        if (value.startsWith(":")) return;
-        const colon = value.indexOf(":");
-        const field = colon < 0 ? value : value.slice(0, colon);
-        let valueText = colon < 0 ? "" : value.slice(colon + 1);
-        if (valueText.startsWith(" ")) valueText = valueText.slice(1);
-        if (field === "event") event = valueText;
-        if (field === "data") data.push(valueText);
-      }
-      function consume(end) {
-        let match;
-        while (!terminal && (match = /\r\n|\r|\n/.exec(buffer))) {
-          if (!end && match[0] === "\r" && match.index === buffer.length - 1) break;
-          const value = buffer.slice(0, match.index);
-          buffer = buffer.slice(match.index + match[0].length);
-          line(value);
-        }
-        if (end && !terminal) {
-          if (buffer) line(buffer);
-          buffer = "";
-          if (!terminal) dispatch();
-        }
-      }
-      try {
-        while (!terminal) {
-          const { value, done } = await reader.read();
-          buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
-          consume(done);
-          if (done) break;
-        }
-      } finally {
-        try { await reader.cancel(); } catch (_) { /* 连接可能已关闭。 */ }
-        reader.releaseLock();
-      }
-    }
-    async function sendQuestion(event) {
-      event.preventDefault();
-      if (state.busy || state.loading || !state.ready) return;
-      const content = $("question").value.trim();
-      if (!content) { showError("qa-error", "请输入问题内容。"); return; }
-      const ids = documentIds();
-      state.busy = true;
-      resetAnswer();
-      $("asked-question").textContent = `本次问题：${content}`;
-      $("asked-question").hidden = false;
-      $("answer").textContent = "";
-      $("send").textContent = "回答中…";
-      $("status").textContent = "正在准备问答…";
-      updateControls();
-      let finalReceived = false, streamError = false;
-      try {
-        if (!state.sessionId) await createSession(ids);
-        const payload = { content, stream: true };
-        if ($("override-scope").checked) payload.scope = { document_ids: ids };
-        const response = await post(`/sessions/${idPath(state.sessionId)}/messages`, payload, true);
-        const requestId = response.headers.get("X-Request-ID");
-        if (requestId) renderMetadata({ request_id: requestId });
-        $("status").textContent = "正在检索并生成回答…";
-        await readSSE(response, (type, data) => {
-          if (type === "meta") renderMetadata(data);
-          if (type === "progress" && typeof data.message === "string") $("status").textContent = data.message;
-          if (type === "delta") {
-            if (typeof data.text !== "string") throw new Error("回答增量响应格式不正确。");
-            $("answer").textContent += data.text;
-            $("status").textContent = "正在生成回答…";
-          }
-          if (type === "error") {
-            streamError = true;
-            showError("qa-error", errorMessage(data, "问答生成失败。"));
-          }
-          if (type === "final") {
-            renderFinal(data);
-            appendHistoryTurn(content, data);
-            finalReceived = true;
-            return true;
-          }
-          return false;
-        });
-        if (!finalReceived && !streamError) throw new Error("响应流提前结束，未收到最终回答。当前文本尚未完成引用校验。");
-        $("status").textContent = finalReceived ? (streamError ? "回答已结束，请查看错误提示。" : "回答完成。") : "问答失败，当前文本未完成引用校验。";
-      } catch (error) {
-        showError("qa-error", error);
-        $("status").textContent = "问答失败，可重新发送问题。";
-      } finally {
-        if (!finalReceived && !$("answer").textContent) $("answer").textContent = "未收到回答。";
-        if (!state.sessionId) $("session-status").textContent = "尚未创建会话，可重试。";
-        state.busy = false;
-        $("send").textContent = "发送问题";
-        updateControls();
-      }
-    }
-    async function showChunk(citation) {
-      const requestNumber = ++state.chunkRequest;
-      if (state.chunkController) state.chunkController.abort();
-      state.chunkController = new AbortController();
-      $("chunk-panel").hidden = false;
-      $("chunk-title").textContent = `引用 [${citation.cite_id}] · 原文片段`;
-      $("chunk-status").textContent = "正在加载原文…";
-      $("chunk-info").textContent = "";
-      $("chunk-text").textContent = "";
-      clearError("chunk-error");
-      $("chunk-title").focus();
-      try {
-        const response = await request(`/chunks/${idPath(citation.chunk_id)}`, { signal: state.chunkController.signal });
-        const chunk = await response.json();
-        if (requestNumber !== state.chunkRequest) return;
-        const pages = chunk.page_start == null ? "未知" : (chunk.page_end != null && chunk.page_end !== chunk.page_start ? `${chunk.page_start}–${chunk.page_end}` : String(chunk.page_start));
-        const section = Array.isArray(chunk.section_path) ? chunk.section_path.join(" > ") : chunk.section_path;
-        $("chunk-info").textContent = `文档：${chunk.document_title || "未命名文档"}\n章节：${section || "未标注"}\nPDF 页码：${pages}`;
-        $("chunk-info").style.whiteSpace = "pre-wrap";
-        $("chunk-text").textContent = chunk.text || "此片段没有文本。";
-        $("chunk-status").textContent = "原文加载完成。";
-      } catch (error) {
-        if (requestNumber !== state.chunkRequest) return;
-        showError("chunk-error", error);
-        $("chunk-status").textContent = "原文加载失败，可再次点击引用重试。";
-      }
-    }
-    function appendHistoryTurn(rawQuestion, data) {
-      state.historyCount += 1;
-      const item = document.createElement("article");
-      item.className = "history-item";
-      const meta = document.createElement("div");
-      meta.className = "history-meta";
-      const turnTag = document.createElement("span");
-      turnTag.textContent = `第 ${state.historyCount} 轮`;
-      const scopeTag = document.createElement("span");
-      scopeTag.textContent = formatScopeSummary(data.scope);
-      meta.append(turnTag, scopeTag);
-      const questionEl = document.createElement("div");
-      questionEl.className = "history-question";
-      questionEl.textContent = `问：${rawQuestion}`;
-      item.append(meta, questionEl);
-      const rewritten = typeof data.question_rewritten === "string" ? data.question_rewritten.trim() : "";
-      if (rewritten && rewritten !== rawQuestion.trim()) {
-        const rewrittenEl = document.createElement("div");
-        rewrittenEl.className = "history-rewritten muted";
-        rewrittenEl.textContent = `改写后独立问题：${rewritten}`;
-        item.append(rewrittenEl);
-      }
-      const citationMap = new Map();
-      if (Array.isArray(data.citations)) {
-        for (const citation of data.citations) {
-          const id = Number(citation.cite_id);
-          if (Number.isSafeInteger(id) && id > 0 && typeof citation.chunk_id === "string" && citation.chunk_id) {
-            citationMap.set(id, citation);
-          }
-        }
-      }
-      const answerSnapshot = document.createElement("div");
-      answerSnapshot.className = "history-answer answer";
-      for (const child of $("answer").childNodes) answerSnapshot.append(child.cloneNode(true));
-      for (const button of answerSnapshot.querySelectorAll("button.citation")) {
-        const match = /^\[(\d+)\]$/.exec(button.textContent || "");
-        const citation = match ? citationMap.get(Number(match[1])) : null;
-        if (citation) button.addEventListener("click", () => showChunk(citation));
-      }
-      item.append(answerSnapshot);
-      if (!$("degraded").hidden && $("degraded").textContent) {
-        const noticeEl = document.createElement("div");
-        noticeEl.className = "notice warning history-notice";
-        noticeEl.textContent = $("degraded").textContent;
-        item.append(noticeEl);
-      }
-      $("history-list").append(item);
-      $("history-count").textContent = `共 ${state.historyCount} 轮`;
-      $("history-panel").hidden = false;
-    }
-    function formatPercent(rate) {
-      return `${(Number(rate || 0) * 100).toFixed(1)}%`;
-    }
-    function formatMs(value) {
-      return typeof value === "number" && Number.isFinite(value) ? `${value.toFixed(1)} ms` : "—";
-    }
-    function renderStats(data) {
-      const total = Number(data.question_count || 0);
-      const refused = Number(data.refused_count || 0);
-      const degraded = Number(data.degraded_count || 0);
-      $("stats-metrics").replaceChildren();
-      $("stats-timings").replaceChildren();
-      if (total === 0) {
-        $("stats-metrics").hidden = true;
-        const empty = document.createElement("p");
-        empty.className = "muted";
-        empty.textContent = `最近 ${data.window || $("stats-window").value} 暂无问答记录，完成提问后可刷新查看指标。`;
-        $("stats-timings").append(empty);
-        return;
-      }
-      const cards = [
-        { label: "问答总数", value: String(total), sub: `窗口：${data.window || $("stats-window").value}` },
-        { label: "拒答率", value: formatPercent(data.refusal_rate), sub: `拒答 ${refused} / ${total}` },
-        { label: "降级率", value: formatPercent(data.degraded_rate), sub: `降级 ${degraded} / ${total}` }
-      ];
-      for (const card of cards) {
-        const el = document.createElement("div");
-        el.className = "stats-card";
-        const label = document.createElement("div");
-        label.className = "stats-card-label";
-        label.textContent = card.label;
-        const val = document.createElement("div");
-        val.className = "stats-card-value";
-        val.textContent = card.value;
-        const sub = document.createElement("div");
-        sub.className = "stats-card-sub";
-        sub.textContent = card.sub;
-        el.append(label, val, sub);
-        $("stats-metrics").append(el);
-      }
-      $("stats-metrics").hidden = false;
-      const entries = Object.entries(data.timings || {});
-      if (!entries.length) {
-        const noTimings = document.createElement("p");
-        noTimings.className = "muted";
-        noTimings.textContent = "当前窗口暂无各阶段延迟样本。";
-        $("stats-timings").append(noTimings);
-        return;
-      }
-      const wrap = document.createElement("div");
-      wrap.className = "stats-table-wrap";
-      const table = document.createElement("table");
-      table.className = "stats-table";
-      const thead = document.createElement("thead");
-      const headerRow = document.createElement("tr");
-      for (const title of ["阶段", "样本数", "P50 延迟", "P95 延迟"]) {
-        const th = document.createElement("th");
-        th.scope = "col";
-        th.textContent = title;
-        headerRow.append(th);
-      }
-      thead.append(headerRow);
-      const tbody = document.createElement("tbody");
-      for (const [stage, info] of entries) {
-        const tr = document.createElement("tr");
-        for (const text of [stage, String(info.count ?? 0), formatMs(info.p50_ms), formatMs(info.p95_ms)]) {
-          const td = document.createElement("td");
-          td.textContent = text;
-          tr.append(td);
-        }
-        tbody.append(tr);
-      }
-      table.append(thead, tbody);
-      wrap.append(table);
-      $("stats-timings").append(wrap);
-    }
-    async function loadStats() {
-      const requestNumber = ++state.statsRequest;
-      const windowValue = $("stats-window").value || "24h";
-      clearError("stats-error");
-      $("stats-refresh").disabled = true;
-      $("stats-status").textContent = "正在加载统计数据…";
-      try {
-        const response = await request(`/stats?window=${encodeURIComponent(windowValue)}`);
-        const data = await response.json();
-        if (requestNumber !== state.statsRequest) return;
-        renderStats(data);
-        $("stats-status").textContent = `已更新（窗口 ${data.window || windowValue}）。`;
-      } catch (error) {
-        if (requestNumber !== state.statsRequest) return;
-        showError("stats-error", error);
-        $("stats-status").textContent = "统计加载失败，可点击刷新重试。";
-      } finally {
-        if (requestNumber === state.statsRequest) $("stats-refresh").disabled = false;
-      }
-    }
-    $("refresh").addEventListener("click", loadKnowledgeBases);
-    $("kb").addEventListener("change", async () => {
-      state.loading = true;
-      clearError("scope-error");
-      updateControls();
-      try { await loadDocuments(); }
-      catch (error) {
-        showError("scope-error", error);
-        $("documents").textContent = "文档加载失败，请刷新重试。";
-        $("status").textContent = "文档加载失败。";
-      } finally { state.loading = false; updateControls(); }
+    appendText(value.slice(offset));
+  }
+  if (!data.comparison || fallback || !renderComparisonTable(answer, data.answer, appendCitations)) appendCitations(answer, data.answer);
+  const labels = { rewrite_failed: "追问改写失败，已用原问题继续检索。", rerank_failed: "重排失败，已使用向量召回结果。", sufficiency_failed: "部分证据的充分性未能确认，请结合原文核对。", plan_failed: "对比规划失败，已改用普通问答。", cross_paper_citation_removed: "对比表中引用其他论文的编号已移除。", invalid_citation_removed: "回答中的非法引用已移除。", no_citation: "回答没有合法引用。", generation_failed: "答案未生成，以下内容为检索到的证据片段。" };
+  const notices = degraded.map((code) => labels[code] || `降级提示：${code}`);
+  if (data.warning === "unsupported_answer") notices.push("此回答未能关联到原文，请谨慎参考");
+  if (data.citations.some((c) => c.role === "related")) notices.push("可能相关片段仅供参考，不作为回答证据。");
+  $("degraded").textContent = notices.join("\n");
+  $("degraded").hidden = notices.length === 0;
+  renderMetadata(data);
+}
+function renderComparisonTable(parent, answer, appendCitations) {
+  const lines = answer.split("\n"), start = lines.findIndex(l => l.startsWith("|"));
+  if (start < 1) return false;
+  const grid = lines.slice(start).map(l => {
+    if (!l.startsWith("|") || !l.endsWith("|")) return [];
+    const cells = []; let cell = "";
+    for (const tok of l.slice(1).match(/\\[\\|]|[^]/g)) { if (tok === "|") { cells.push(cell.trim()); cell = ""; } else cell += tok.length === 2 ? tok[1] : tok; }
+    return cells;
+  });
+  const [headers, separator, ...rows] = grid;
+  if (!rows.length || headers.length < 3 || !grid.every(r => r.length === headers.length) || !separator.every(c => /^---$/.test(c))) return false;
+  const summary = document.createElement("div");
+  appendCitations(summary, lines.slice(0, start).join("\n").trim());
+  const scroll = document.createElement("div");
+  scroll.className = "comparison-scroll"; scroll.tabIndex = 0; scroll.setAttribute("aria-label", "论文对比表，可横向滚动");
+  const table = document.createElement("table"); table.className = "comparison-table";
+  function appendRow(sec, vals, header) {
+    const row = document.createElement("tr");
+    vals.forEach((value, i) => {
+      const label = header || i === 0, cell = document.createElement(label ? "th" : "td");
+      if (label) { cell.scope = header ? "col" : "row"; cell.textContent = value; } else appendCitations(cell, value);
+      row.append(cell);
     });
-    $("clear-docs").addEventListener("click", () => {
-      for (const input of $("documents").querySelectorAll("input")) input.checked = false;
-      updateScope();
-    });
-    $("new-session").addEventListener("click", async () => {
-      if (state.busy || state.loading || !state.ready) return;
-      state.busy = true;
-      clearError("scope-error");
-      $("new-session").textContent = "创建中…";
-      updateControls();
-      const previous = state.sessionId;
-      try {
-        await createSession(documentIds());
-        resetAnswer();
-        resetHistory();
-      } catch (error) {
-        showError("scope-error", error);
-        $("session-status").textContent = previous ? `创建失败，仍使用会话：${previous}` : "会话创建失败，可重试。";
-      } finally {
-        state.busy = false;
-        $("new-session").textContent = state.sessionId ? "新建会话" : "创建会话";
-        updateControls();
-      }
-    });
-    $("question-form").addEventListener("submit", sendQuestion);
-    for (const button of $("demo-prompts").querySelectorAll("button[data-prompt]")) {
-      button.addEventListener("click", () => {
-        if (state.busy) return;
-        $("question").value = button.dataset.prompt || "";
-        clearError("qa-error");
-        $("question").focus();
-        if (state.ready) $("status").textContent = "已填入示例问题，请点击「发送问题」提交。";
-      });
+    sec.append(row);
+  }
+  const head = document.createElement("thead"), body = document.createElement("tbody");
+  appendRow(head, headers, true); rows.forEach(r => appendRow(body, r, false));
+  table.append(head, body); scroll.append(table); parent.append(summary, scroll);
+  return true;
+}
+async function readSSE(response, onEvent) {
+  if (!response.body) throw new Error("当前浏览器无法读取流式响应。");
+  if (!(response.headers.get("Content-Type") || "").toLowerCase().includes("text/event-stream")) throw new Error("服务器未返回 SSE 流。");
+  const reader = response.body.getReader(), decoder = new TextDecoder();
+  let buffer = "", event = "message", data = [], terminal = false;
+  const dispatch = () => { if (data.length) terminal = onEvent(event, JSON.parse(data.join("\n"))) === true; event = "message"; data = []; };
+  const line = (v) => {
+    if (!v) { dispatch(); return; }
+    if (v.startsWith(":")) return;
+    const c = v.indexOf(":"), f = c < 0 ? v : v.slice(0, c);
+    let t = c < 0 ? "" : v.slice(c + 1);
+    if (t.startsWith(" ")) t = t.slice(1);
+    if (f === "event") event = t; else if (f === "data") data.push(t);
+  };
+  const consume = (end) => {
+    let m;
+    while (!terminal && (m = /\r\n|\r|\n/.exec(buffer))) {
+      if (!end && m[0] === "\r" && m.index === buffer.length - 1) break;
+      const v = buffer.slice(0, m.index); buffer = buffer.slice(m.index + m[0].length); line(v);
     }
-    $("stats-panel").addEventListener("toggle", () => {
-      if ($("stats-panel").open) loadStats();
+    if (end && !terminal) { if (buffer) line(buffer); buffer = ""; if (!terminal) dispatch(); }
+  };
+  try {
+    while (!terminal) {
+      const { value, done } = await reader.read();
+      buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+      consume(done); if (done) break;
+    }
+  } finally { try { await reader.cancel(); } catch (_) {} reader.releaseLock(); }
+}
+const scrollChatToBottom = () => { const s = $("chat-stage"); if (s && typeof s.scrollTop === "number") s.scrollTop = s.scrollHeight; };
+async function sendQuestion(event) {
+  event.preventDefault();
+  if (state.busy || state.loading || !state.ready) return;
+  const content = $("question").value.trim();
+  if (!content) { showError("qa-error", "请输入问题内容。"); return; }
+  const ids = documentIds();
+  state.busy = true; clearError("qa-error");
+  $("welcome-panel").hidden = true; $("live-turn-panel").hidden = false;
+  $("asked-question").textContent = content; $("asked-question").hidden = false;
+  $("answer").textContent = "正在思考与检索原文…"; $("degraded").hidden = true; $("metadata").replaceChildren();
+  $("send").textContent = "回答中…"; $("status").textContent = "正在准备问答…";
+  updateControls(); scrollChatToBottom();
+  let finalReceived = false, streamError = false, firstDelta = true;
+  try {
+    if (!state.sessionId) await createSession(ids);
+    const payload = { content, stream: true };
+    if ($("override-scope").checked) payload.scope = { document_ids: ids };
+    const res = await post(`/sessions/${idPath(state.sessionId)}/messages`, payload, true);
+    const rid = res.headers.get("X-Request-ID");
+    if (rid) renderMetadata({ request_id: rid });
+    $("status").textContent = "正在检索并生成回答…";
+    await readSSE(res, (type, data) => {
+      if (type === "meta") renderMetadata(data);
+      if (type === "progress" && typeof data.message === "string") $("status").textContent = data.message;
+      if (type === "delta") {
+        if (typeof data.text !== "string") throw new Error("回答增量响应格式不正确。");
+        if (firstDelta) { $("answer").textContent = ""; firstDelta = false; }
+        $("answer").textContent += data.text; $("status").textContent = "正在生成回答…"; scrollChatToBottom();
+      }
+      if (type === "error") { streamError = true; showError("qa-error", errorMessage(data, "问答生成失败。")); }
+      if (type === "final") {
+        renderFinal(data); appendHistoryTurn(content, data);
+        $("live-turn-panel").hidden = true; $("question").value = ""; finalReceived = true; scrollChatToBottom(); return true;
+      }
+      return false;
     });
-    $("stats-refresh").addEventListener("click", loadStats);
-    $("stats-window").addEventListener("change", () => {
-      if ($("stats-panel").open) loadStats();
-    });
-    loadKnowledgeBases();
+    if (!finalReceived && !streamError) throw new Error("响应流提前结束，未收到最终回答。当前文本尚未完成引用校验。");
+    $("status").textContent = finalReceived ? (streamError ? "回答已结束，请查看错误提示。" : "回答完成，点击 [n] 可核对原文页码。") : "问答失败，当前文本未完成引用校验。";
+  } catch (e) { showError("qa-error", e); $("status").textContent = "问答失败，可重新发送问题。"; }
+  finally {
+    if (!finalReceived && !$("answer").textContent) $("answer").textContent = "未收到回答。";
+    if (!state.sessionId) $("session-status").textContent = "尚未创建会话，可重试。";
+    state.busy = false; $("send").textContent = "发送问题"; updateControls();
+  }
+}
+async function showChunk(citation) {
+  const req = ++state.chunkRequest;
+  if (state.chunkController) state.chunkController.abort();
+  state.chunkController = new AbortController();
+  $("chunk-panel").hidden = false; $("chunk-title").textContent = `引用 [${citation.cite_id}] · 原文片段`;
+  $("chunk-status").textContent = "正在加载原文…"; $("chunk-info").textContent = ""; $("chunk-text").textContent = "";
+  clearError("chunk-error"); $("chunk-title").focus();
+  try {
+    const chunk = await (await request(`/chunks/${idPath(citation.chunk_id)}`, { signal: state.chunkController.signal })).json();
+    if (req !== state.chunkRequest) return;
+    const pages = chunk.page_start == null ? "未知" : (chunk.page_end != null && chunk.page_end !== chunk.page_start ? `${chunk.page_start}–${chunk.page_end}` : String(chunk.page_start));
+    const sec = Array.isArray(chunk.section_path) ? chunk.section_path.join(" > ") : chunk.section_path;
+    $("chunk-info").textContent = `论文：${chunk.document_title || "未命名文档"}\n章节：${sec || "未标注"}\nPDF 页码：第 ${pages} 页`;
+    $("chunk-text").textContent = chunk.text || "此片段没有文本。"; $("chunk-status").textContent = "已定位至 PDF 原始片段。";
+  } catch (e) { if (req !== state.chunkRequest) return; showError("chunk-error", e); $("chunk-status").textContent = "原文加载失败，可再次点击引用重试。"; }
+}
+function appendHistoryTurn(rawQuestion, data) {
+  state.historyCount += 1;
+  const item = document.createElement("article"); item.className = "history-item";
+  const userTurn = document.createElement("div"); userTurn.className = "user-turn";
+  const qEl = document.createElement("div"); qEl.className = "history-question"; qEl.textContent = rawQuestion;
+  const meta = document.createElement("div"); meta.className = "history-meta";
+  const tTag = document.createElement("span"); tTag.textContent = `第 ${state.historyCount} 轮`;
+  const sTag = document.createElement("span"); sTag.textContent = formatScopeSummary(data.scope);
+  meta.append(tTag, sTag); userTurn.append(qEl, meta);
+  const rewritten = typeof data.question_rewritten === "string" ? data.question_rewritten.trim() : "";
+  if (rewritten && rewritten !== rawQuestion.trim()) {
+    const rw = document.createElement("div"); rw.className = "history-rewritten"; rw.textContent = `指代改写：${rewritten}`; userTurn.append(rw);
+  }
+  item.append(userTurn);
+  const cmap = new Map();
+  if (Array.isArray(data.citations)) for (const c of data.citations) {
+    const id = Number(c.cite_id);
+    if (Number.isSafeInteger(id) && id > 0 && typeof c.chunk_id === "string" && c.chunk_id) cmap.set(id, c);
+  }
+  const card = document.createElement("div"); card.className = "assistant-card";
+  const snap = document.createElement("div"); snap.className = "history-answer answer";
+  for (const child of $("answer").childNodes) snap.append(child.cloneNode(true));
+  for (const b of snap.querySelectorAll("button.citation")) {
+    const m = /^\[(\d+)\]$/.exec(b.textContent || ""), citation = m ? cmap.get(Number(m[1])) : null;
+    if (citation) b.addEventListener("click", () => showChunk(citation));
+  }
+  card.append(snap);
+  if (!$("degraded").hidden && $("degraded").textContent) {
+    const n = document.createElement("div"); n.className = "notice warning history-notice"; n.textContent = $("degraded").textContent; card.append(n);
+  }
+  if (data.request_id || data.qa_record_id || data.config_id) {
+    const tr = document.createElement("details"); tr.className = "trace-details";
+    const sm = document.createElement("summary"); sm.textContent = "追踪信息";
+    const mb = document.createElement("div"); mb.className = "metadata";
+    for (const [k, l] of [["request_id", "请求 ID"], ["qa_record_id", "问答记录 ID"], ["config_id", "配置 ID"]]) {
+      if (data[k] == null) continue;
+      const r = document.createElement("div"); r.textContent = `${l}：${data[k]}`; mb.append(r);
+    }
+    tr.append(sm, mb); card.append(tr);
+  }
+  item.append(card);
+  $("history-list").append(item);
+  $("history-count").textContent = `共 ${state.historyCount} 轮`;
+  $("history-panel").hidden = false;
+}
+function formatPercent(rate) { return `${(Number(rate || 0) * 100).toFixed(1)}%`; }
+function formatMs(value) { return typeof value === "number" && Number.isFinite(value) ? `${value.toFixed(1)} ms` : "—"; }
+function renderStats(data) {
+  const total = Number(data.question_count || 0), refused = Number(data.refused_count || 0), degraded = Number(data.degraded_count || 0);
+  $("stats-metrics").replaceChildren(); $("stats-timings").replaceChildren();
+  if (total === 0) {
+    $("stats-metrics").hidden = true;
+    const empty = document.createElement("p"); empty.className = "muted";
+    empty.textContent = `最近 ${data.window || $("stats-window").value} 暂无问答记录，完成提问后可刷新查看指标。`;
+    $("stats-timings").append(empty); return;
+  }
+  for (const c of [
+    { label: "问答总数", value: String(total), sub: `窗口：${data.window || $("stats-window").value}` },
+    { label: "拒答率", value: formatPercent(data.refusal_rate), sub: `拒答 ${refused} / ${total}` },
+    { label: "降级率", value: formatPercent(data.degraded_rate), sub: `降级 ${degraded} / ${total}` },
+  ]) {
+    const el = document.createElement("div"); el.className = "stats-card";
+    const l = document.createElement("div"); l.className = "stats-card-label"; l.textContent = c.label;
+    const v = document.createElement("div"); v.className = "stats-card-value"; v.textContent = c.value;
+    const s = document.createElement("div"); s.className = "stats-card-sub"; s.textContent = c.sub;
+    el.append(l, v, s); $("stats-metrics").append(el);
+  }
+  $("stats-metrics").hidden = false;
+  const entries = Object.entries(data.timings || {});
+  if (!entries.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "当前窗口暂无各阶段延迟样本。"; $("stats-timings").append(p); return; }
+  const wrap = document.createElement("div"); wrap.className = "stats-table-wrap";
+  const table = document.createElement("table"); table.className = "stats-table";
+  const thead = document.createElement("thead"), hr = document.createElement("tr");
+  for (const title of ["阶段", "样本数", "P50 延迟", "P95 延迟"]) { const th = document.createElement("th"); th.scope = "col"; th.textContent = title; hr.append(th); }
+  thead.append(hr);
+  const tbody = document.createElement("tbody");
+  for (const [stage, info] of entries) {
+    const tr = document.createElement("tr");
+    for (const t of [stage, String(info.count ?? 0), formatMs(info.p50_ms), formatMs(info.p95_ms)]) { const td = document.createElement("td"); td.textContent = t; tr.append(td); }
+    tbody.append(tr);
+  }
+  table.append(thead, tbody); wrap.append(table); $("stats-timings").append(wrap);
+}
+async function loadStats() {
+  const req = ++state.statsRequest, w = $("stats-window").value || "24h";
+  clearError("stats-error"); $("stats-refresh").disabled = true; $("stats-status").textContent = "正在加载统计数据…";
+  try {
+    const data = await (await request(`/stats?window=${encodeURIComponent(w)}`)).json();
+    if (req !== state.statsRequest) return;
+    renderStats(data); $("stats-status").textContent = `已更新（窗口 ${data.window || w}）。`;
+  } catch (e) { if (req !== state.statsRequest) return; showError("stats-error", e); $("stats-status").textContent = "统计加载失败，可点击刷新重试。"; }
+  finally { if (req === state.statsRequest) $("stats-refresh").disabled = false; }
+}
+async function handleCreateKb(e) {
+  e.preventDefault();
+  const name = $("new-kb-name").value.trim(), description = $("new-kb-desc").value.trim();
+  if (!name) return;
+  clearError("scope-error"); $("submit-create-kb").disabled = true;
+  try {
+    const created = await (await post("/kbs", { name, description })).json();
+    $("new-kb-name").value = ""; $("new-kb-desc").value = ""; $("create-kb-form").hidden = true;
+    await loadKnowledgeBases(created.id || null);
+  } catch (err) { showError("scope-error", err); }
+  finally { $("submit-create-kb").disabled = false; }
+}
+async function handleUploadPdfs(e) {
+  e.preventDefault();
+  const kbId = $("kb").value, files = $("upload-files").files;
+  if (!kbId || !files || !files.length) { $("upload-status").textContent = "请先选择至少一个 PDF 文件。"; return; }
+  clearError("scope-error"); $("submit-upload").disabled = true; $("upload-status").textContent = `正在上传 ${files.length} 个文件…`;
+  try {
+    const form = new FormData();
+    for (const f of files) form.append("files", f, f.name);
+    const data = await (await request(`/kbs/${idPath(kbId)}/documents:batch`, { method: "POST", body: form })).json();
+    $("upload-files").value = "";
+    const tids = (data.items || []).map((i) => i.task_id).filter(Boolean);
+    $("upload-status").textContent = `已接收 ${data.accepted || 0} 篇，去重 ${data.deduplicated || 0} 篇，拒收 ${data.rejected || 0} 篇。后台解析中…`;
+    await loadDocuments();
+    if (tids.length) pollUntilSettled(tids);
+  } catch (err) { showError("scope-error", err); $("upload-status").textContent = "上传失败，请检查文件或权限。"; }
+  finally { $("submit-upload").disabled = false; }
+}
+
+$("refresh").addEventListener("click", loadKnowledgeBases);
+$("kb").addEventListener("change", async () => {
+  state.loading = true; clearError("scope-error"); updateControls();
+  try { await loadDocuments(); } catch (e) { showError("scope-error", e); $("documents").textContent = "文档加载失败，请刷新重试。"; $("status").textContent = "文档加载失败。"; }
+  finally { state.loading = false; updateControls(); }
+});
+$("clear-docs").addEventListener("click", () => { for (const i of $("documents").querySelectorAll("input")) i.checked = false; updateScope(); });
+$("new-session").addEventListener("click", async () => {
+  if (state.busy || state.loading || !state.ready) return;
+  state.busy = true; clearError("scope-error"); $("new-session").textContent = "创建中…"; updateControls();
+  const prev = state.sessionId;
+  try { await createSession(documentIds()); resetAnswer(); resetHistory(); }
+  catch (e) { showError("scope-error", e); $("session-status").textContent = prev ? `创建失败，仍使用会话：${prev}` : "会话创建失败，可重试。"; }
+  finally { state.busy = false; $("new-session").textContent = "+ 新建会话"; updateControls(); }
+});
+$("toggle-create-kb").addEventListener("click", () => { $("upload-form").hidden = true; $("create-kb-form").hidden = !$("create-kb-form").hidden; if (!$("create-kb-form").hidden) $("new-kb-name").focus(); });
+$("cancel-create-kb").addEventListener("click", () => { $("create-kb-form").hidden = true; });
+$("create-kb-form").addEventListener("submit", handleCreateKb);
+$("toggle-upload").addEventListener("click", () => { $("create-kb-form").hidden = true; $("upload-form").hidden = !$("upload-form").hidden; });
+$("cancel-upload").addEventListener("click", () => { $("upload-form").hidden = true; });
+$("upload-form").addEventListener("submit", handleUploadPdfs);
+$("retry-all-failed").addEventListener("click", () => retryTasks(state.failedTaskIds));
+$("chunk-close").addEventListener("click", () => { $("chunk-panel").hidden = true; });
+$("stats-toggle-btn").addEventListener("click", () => { $("stats-panel").open = !$("stats-panel").open; if ($("stats-panel").open) loadStats(); });
+$("question-form").addEventListener("submit", sendQuestion);
+$("question").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!state.busy && !state.loading && state.ready) $("question-form").requestSubmit(); } });
+for (const b of $("demo-prompts").querySelectorAll("button[data-prompt]")) {
+  b.addEventListener("click", () => { if (state.busy) return; $("question").value = b.dataset.prompt || ""; clearError("qa-error"); $("question").focus(); if (state.ready) $("status").textContent = "已填入示例问题，按 Enter 或点击「发送问题」提交。"; });
+}
+$("stats-panel").addEventListener("toggle", () => { if ($("stats-panel").open) loadStats(); });
+$("stats-refresh").addEventListener("click", loadStats);
+$("stats-window").addEventListener("change", () => { if ($("stats-panel").open) loadStats(); });
+loadKnowledgeBases();
   </script>
 </body>
 </html>
